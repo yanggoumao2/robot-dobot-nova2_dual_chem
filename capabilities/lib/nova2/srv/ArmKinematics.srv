@@ -1,0 +1,9 @@
+# op = "inverse": values = x, y, z, rx, ry, rz; seed = six joints (deg).
+# op = "forward": values = six joints (deg). Uses the deployment profile's User/Tool frame.
+string op
+float64[] values
+float64[] seed
+---
+bool ok
+float64[] values       # inverse: six joints (deg); forward: x, y, z, rx, ry, rz
+string message         # controller error text when ok = false

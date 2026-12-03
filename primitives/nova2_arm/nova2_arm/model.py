@@ -33,6 +33,9 @@ class ArmSettings:
 
     side: str
     feedback_rate_hz: float = 10.0
+    # "sim": in-memory joints. "dobot": the real controller named in the chemistry profile.
+    backend: str = "sim"
+    profile: str | None = None
 
     @classmethod
     def from_mapping(cls, config: Mapping[str, Any]) -> "ArmSettings":
@@ -40,7 +43,7 @@ class ArmSettings:
         if not isinstance(config, Mapping):
             raise ValueError("config must be a mapping")
 
-        unknown = set(config) - {"side", "feedback_rate_hz"}
+        unknown = set(config) - {"side", "feedback_rate_hz", "backend", "profile"}
         if unknown:
             raise ValueError(f"unsupported config key(s): {', '.join(sorted(map(str, unknown)))}")
 
@@ -55,7 +58,13 @@ class ArmSettings:
         if not math.isfinite(rate) or not 1.0 <= rate <= 50.0:
             raise ValueError("config.feedback_rate_hz must be a finite number from 1 to 50")
 
-        return cls(side=side, feedback_rate_hz=rate)
+        backend = config.get("backend", "sim")
+        if backend not in ("sim", "dobot"):
+            raise ValueError("config.backend must be 'sim' or 'dobot'")
+        profile = config.get("profile") or None
+        if profile is not None and (not isinstance(profile, str) or not profile):
+            raise ValueError("config.profile must be a non-empty path string")
+        return cls(side=side, feedback_rate_hz=rate, backend=backend, profile=profile)
 
 
 def joint_names(side: str) -> tuple[str, ...]:

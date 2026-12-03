@@ -1,0 +1,10 @@
+# passive=true reads only a fresh 30004 broadcast packet (no dashboard command);
+# false reads GetAngle/RobotMode/GetPose on the dashboard, 30004 as fallback.
+bool passive
+---
+bool ok
+string message
+int32 mode
+float64[] joints       # deg
+float64[] pose         # x, y, z mm; rx, ry, rz deg, in the controller's selected User/Tool frame
+string detail_json     # the complete state record (source, enabled, running, speeds, ...)

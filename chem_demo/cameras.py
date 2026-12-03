@@ -86,6 +86,9 @@ def list_realsense() -> list[dict[str, str]]:
 def grab_realsense(serial: str, width: int = 1280, height: int = 720, warmup: int = 20, fps: int = 15,
                    depth: bool = False) -> tuple[np.ndarray, np.ndarray | None, float | None]:
     """Colour frame (BGR) after auto exposure settles; optionally the aligned depth (mm, uint16)."""
+    from chem_demo import robonix_hw
+    if robonix_hw.enabled():
+        return robonix_hw.grab_realsense(serial, width, height, warmup, fps, depth)
     import pyrealsense2 as rs
     pipeline, config = rs.pipeline(), rs.config()
     config.enable_device(serial)
@@ -132,6 +135,9 @@ def _grab_c920_v4l2(width: int, height: int, settle_s: float) -> np.ndarray | No
 
 
 def grab_c920(width: int = 1920, height: int = 1080, settle_s: float = 2.0) -> np.ndarray:
+    from chem_demo import robonix_hw
+    if robonix_hw.enabled():
+        return robonix_hw.grab_c920(width, height, settle_s)
     if os.name != "nt":
         image = _grab_c920_v4l2(width, height, settle_s)
         if image is not None:

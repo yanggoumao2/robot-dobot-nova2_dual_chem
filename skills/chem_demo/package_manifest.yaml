@@ -1,0 +1,28 @@
+manifestVersion: 1
+
+package:
+  name: org.dobot_atomic_skills.chem_demo
+  version: 0.1.0
+  vendor: dobot-atomic-skills
+  description: Dual-arm Nova2 chemistry demo (bottle handoff pour, beaker pour, titration, stirring) as one skill.
+  tags: [skill, chemistry, nova2, dual-arm]
+  maintainers:
+    - Dobot Atomic Skills
+  license: MIT
+
+build: bash scripts/build.sh
+start: bash scripts/start.sh
+
+# Model-visible (MCP). Executor polls status and forwards plan cancellation to cancel.
+capabilities:
+  - name: robonix/skill/chem_demo/run
+    transport: mcp
+    path: capabilities/chem_run.v1.toml
+  - name: robonix/skill/chem_demo/run/status
+    transport: mcp
+    path: capabilities/chem_run_status.v1.toml
+  - name: robonix/skill/chem_demo/run/cancel
+    transport: mcp
+    path: capabilities/chem_run_cancel.v1.toml
+
+depends: []

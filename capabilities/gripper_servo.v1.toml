@@ -1,0 +1,11 @@
+# Nova2 deployment contract. Source of truth for every package in this deployment:
+# each package's build copies this directory into its own capabilities/ before codegen.
+[contract]
+id = "robonix/primitive/gripper/nova2/servo"
+version = "1"
+kind = "primitive"
+idl = "nova2/srv/GripperServo.srv"
+description = "Read or command the Feetech jaw in the 0..255 position units the chem demo was tuned in."
+
+[mode]
+type = "rpc"

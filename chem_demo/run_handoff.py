@@ -879,6 +879,11 @@ def _start_recording(directory):
     # -progress: ffmpeg reports frames encoded so far; the file itself grows in 4 MB blocks, so its size
     # stays 0 for the first ~10 s of a good recording (12-02 20:42 both attempts wrongly given up)
     progress = directory / "c920.progress"
+    from chem_demo import robonix_hw
+    if robonix_hw.enabled():
+        process = robonix_hw.RemoteRecorder(out, progress)
+        print(f"正面相机录像中（{robonix_hw.provider('camera', 'front')}）：{out}", flush=True)
+        return process, out, start_ms
     process = subprocess.Popen([ffmpeg, "-hide_banner", "-loglevel", "error", "-progress", str(progress),
                                 *c920_input(1280, 720, 30),
                                 "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-y", str(out)],

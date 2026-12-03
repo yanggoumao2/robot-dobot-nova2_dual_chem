@@ -1,0 +1,11 @@
+# Nova2 deployment contract. Source of truth for every package in this deployment:
+# each package's build copies this directory into its own capabilities/ before codegen.
+[contract]
+id = "robonix/primitive/arm/nova2/kinematics"
+version = "1"
+kind = "primitive"
+idl = "nova2/srv/ArmKinematics.srv"
+description = "Ask the Nova2 controller for an inverse or forward kinematics solution; never moves."
+
+[mode]
+type = "rpc"

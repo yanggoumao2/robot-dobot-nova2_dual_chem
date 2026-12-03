@@ -281,6 +281,14 @@ class LiveDriver:
     cannot reach the rig by accident.
     """
 
+    def __new__(cls, *args: Any, **kwargs: Any):
+        # CHEM_HW_BACKEND=robonix: the same driver logic, but the controller and the jaw are reached
+        # through the Robonix arm/gripper primitives (chem_demo.robonix_hw).
+        if cls is LiveDriver and os.environ.get("CHEM_HW_BACKEND") == "robonix":
+            from chem_demo.robonix_hw import remote_driver_class
+            return super().__new__(remote_driver_class())
+        return super().__new__(cls)
+
     def __init__(self, profile: dict[str, Any] | None = None, *, allow_live: bool = False,
                  confirmation: Callable[[], bool] | None = None,
                  lock_path: str | os.PathLike[str] | None = None,

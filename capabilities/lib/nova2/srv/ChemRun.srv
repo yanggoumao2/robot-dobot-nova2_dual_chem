@@ -1,0 +1,8 @@
+# Stages in order: bottle, beaker, titrate, stir. Empty from/to = the whole flow.
+# live=false plans every stage with the real controllers and cameras but sends no motion.
+string from_stage
+string to_stage
+bool live
+---
+string run_id
+string detail

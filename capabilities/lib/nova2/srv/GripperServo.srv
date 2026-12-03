@@ -1,0 +1,13 @@
+# op = "read": current position; "read_passive": ReadPos without the torque-limit write the
+# command path makes on first use; "move": go to position (0..255) at speed (0..100).
+string op
+int32 position
+int32 speed
+int32 force
+---
+bool ok
+int32 position
+int32 raw_position
+int32 comm_result
+int32 servo_error
+string message

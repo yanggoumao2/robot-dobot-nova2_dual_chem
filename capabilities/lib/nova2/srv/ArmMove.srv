@@ -1,0 +1,9 @@
+# kind = "MovL": values = x, y, z, rx, ry, rz. kind = "JointMovJ": six joints (deg).
+# Queues one instruction; arrival is observed through state.
+string kind
+float64[] values
+---
+bool acknowledged      # the controller echoed exactly this frame with status 0
+string command
+string raw_reply
+string message

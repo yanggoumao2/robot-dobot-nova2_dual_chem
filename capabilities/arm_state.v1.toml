@@ -1,0 +1,11 @@
+# Nova2 deployment contract. Source of truth for every package in this deployment:
+# each package's build copies this directory into its own capabilities/ before codegen.
+[contract]
+id = "robonix/primitive/arm/nova2/state"
+version = "1"
+kind = "primitive"
+idl = "nova2/srv/ArmState.srv"
+description = "Read one Nova2 controller state snapshot (dashboard, or passive 30004 feedback)."
+
+[mode]
+type = "rpc"

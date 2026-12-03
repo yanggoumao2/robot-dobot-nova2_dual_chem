@@ -1,0 +1,174 @@
+# The real Nova2 chemistry bench on the HP workstation (robonix_manifest.workstation.yaml).
+# Same kinematic description as soma.yaml (urdf/nova2_dual.urdf: vendor arm chains, SYNTHETIC
+# fixture spacing - the bench calibration lives in calibration-data, not in this URDF), plus the
+# bench cameras, the Nova2 controller contracts and the chem_demo skill.
+# One simulated fixed dual-arm body. Only the Dobot Nova2 kinematic chain is
+# manufacturer-derived; the shared desktop fixture and generic gripper visuals
+# in urdf/nova2_dual.urdf are synthetic and have no collision geometry.
+#
+# Arm transforms source: Dobot-Arm/DOBOT_6Axis_ROS2_V4, commit
+# 7807ef8fb31e8f86a76cd474a4a9cddffef6eca9, cra_description/urdf/nova2_robot.xacro
+# (MIT, Copyright (c) 2026 Dobot). Limits and 625 mm working radius source:
+# Dobot Nova Series User Guide V1.9 (2024-12-30), Appendix A. The guide specifies
+# J3 +/-156 degrees and 135 degrees/s; the source URDF instead has +/-2.79 rad
+# and generic 100 rad/s values, so the physical guide limits are used.
+#
+# Fixture spacing is synthetic: left arm at +Y, right arm at -Y, 0.60 m apart.
+# The fixed-jaw drawings show an illustrative 0.08 m opening; they do not animate
+# from the standalone gripper state contract. Soma's joint-state gripper
+# calibration is intentionally omitted because these providers do not expose an
+# arm JointState contract for gripper position.
+
+urdf:
+  path: ./urdf/nova2_dual.urdf
+  root_link: base_link
+  model_name: dobot_nova2_dual
+
+robot:
+  id: dobot_nova2_chem_bench
+  display_name: "Dobot Nova2 Dual-Arm Chemistry Bench"
+  family: fixed_dual_arm_desktop
+  root_part: base
+  exports:
+    - provider_id: chem_demo
+      capabilities:
+        - path: robonix/skill/chem_demo/run
+          description: "Run the dual-arm chemistry demo (bottle handoff pour, beaker pour, titration, stirring); live=false only plans."
+        - path: robonix/skill/chem_demo/run/status
+          description: "Read the state of a chemistry demo run."
+        - path: robonix/skill/chem_demo/run/cancel
+          description: "Cancel a chemistry demo run."
+  components:
+    - id: base
+      type: fixed_base
+      urdf_link: base_link
+      exports: []
+      components:
+        - id: left_arm
+          type: manipulator
+          urdf_link: left_base_link
+          urdf_joint: left_arm_mount_joint
+          exports:
+            - provider_id: left_arm
+              capabilities:
+                - path: robonix/primitive/arm/joint_states
+                  description: "Read the six left Nova2 joint positions in radians; velocity and effort fields are omitted."
+                - path: robonix/primitive/arm/joint_command
+                  description: "Command the six named left Nova2 joint positions in radians; velocity and effort fields are omitted."
+                - path: robonix/primitive/arm/nova2/state
+                  description: "Read the left controller state (mode, joints, TCP pose)."
+                - path: robonix/primitive/arm/nova2/dashboard
+                  description: "Send a whitelisted dashboard command to the left controller."
+                - path: robonix/primitive/arm/nova2/kinematics
+                  description: "Ask the left controller for an IK or FK solution."
+                - path: robonix/primitive/arm/nova2/move
+                  description: "Queue one MovL or JointMovJ on the left controller."
+          components:
+            - id: left_gripper
+              type: parallel_jaw_gripper
+              urdf_link: left_gripper_palm
+              urdf_joint: left_gripper_mount_joint
+              exports:
+                - provider_id: left_gripper
+                  capabilities:
+                    - path: robonix/primitive/gripper/info
+                      description: "Read left gripper range and settings."
+                    - path: robonix/primitive/gripper/move
+                      description: "Set the left gripper opening width."
+                    - path: robonix/primitive/gripper/open
+                      description: "Open the left gripper to its configured endpoint."
+                    - path: robonix/primitive/gripper/grip
+                      description: "Close the left jaw until it stalls; contact is not sensed."
+                    - path: robonix/primitive/gripper/stop
+                      description: "Stop left gripper jaw motion."
+                    - path: robonix/primitive/gripper/state
+                      description: "Read left jaw opening (linear width estimate) and motion state; contact is not sensed."
+                    - path: robonix/primitive/gripper/nova2/servo
+                      description: "Read or command the left Feetech jaw in 0..255 position codes."
+
+        - id: right_arm
+          type: manipulator
+          urdf_link: right_base_link
+          urdf_joint: right_arm_mount_joint
+          exports:
+            - provider_id: right_arm
+              capabilities:
+                - path: robonix/primitive/arm/joint_states
+                  description: "Read the six right Nova2 joint positions in radians; velocity and effort fields are omitted."
+                - path: robonix/primitive/arm/joint_command
+                  description: "Command the six named right Nova2 joint positions in radians; velocity and effort fields are omitted."
+                - path: robonix/primitive/arm/nova2/state
+                  description: "Read the right controller state (mode, joints, TCP pose)."
+                - path: robonix/primitive/arm/nova2/dashboard
+                  description: "Send a whitelisted dashboard command to the right controller."
+                - path: robonix/primitive/arm/nova2/kinematics
+                  description: "Ask the right controller for an IK or FK solution."
+                - path: robonix/primitive/arm/nova2/move
+                  description: "Queue one MovL or JointMovJ on the right controller."
+          components:
+            - id: right_gripper
+              type: parallel_jaw_gripper
+              urdf_link: right_gripper_palm
+              urdf_joint: right_gripper_mount_joint
+              exports:
+                - provider_id: right_gripper
+                  capabilities:
+                    - path: robonix/primitive/gripper/info
+                      description: "Read right gripper range and settings."
+                    - path: robonix/primitive/gripper/move
+                      description: "Set the right gripper opening width."
+                    - path: robonix/primitive/gripper/open
+                      description: "Open the right gripper to its configured endpoint."
+                    - path: robonix/primitive/gripper/grip
+                      description: "Close the right jaw until it stalls; contact is not sensed."
+                    - path: robonix/primitive/gripper/stop
+                      description: "Stop right gripper jaw motion."
+                    - path: robonix/primitive/gripper/state
+                      description: "Read right jaw opening (linear width estimate) and motion state; contact is not sensed."
+                    - path: robonix/primitive/gripper/nova2/servo
+                      description: "Read or command the right Feetech jaw in 0..255 position codes."
+        - id: top_camera
+          type: rgbd_camera
+          exports:
+            - provider_id: top_camera
+              capabilities:
+                - { path: robonix/primitive/camera/snapshot, description: "Capture one colour frame." }
+                - { path: robonix/primitive/camera/nova2/frame, description: "Capture colour and aligned depth." }
+                - { path: robonix/primitive/camera/nova2/stream, description: "Control the kept-open stream." }
+        - id: left_wrist_camera
+          type: rgbd_camera
+          exports:
+            - provider_id: left_wrist_camera
+              capabilities:
+                - { path: robonix/primitive/camera/snapshot, description: "Capture one colour frame." }
+                - { path: robonix/primitive/camera/nova2/frame, description: "Capture colour and aligned depth." }
+                - { path: robonix/primitive/camera/nova2/stream, description: "Control the kept-open stream." }
+        - id: right_wrist_camera
+          type: rgbd_camera
+          exports:
+            - provider_id: right_wrist_camera
+              capabilities:
+                - { path: robonix/primitive/camera/snapshot, description: "Capture one colour frame." }
+                - { path: robonix/primitive/camera/nova2/frame, description: "Capture colour and aligned depth." }
+                - { path: robonix/primitive/camera/nova2/stream, description: "Control the kept-open stream." }
+        - id: front_camera
+          type: rgb_camera
+          exports:
+            - provider_id: front_camera
+              capabilities:
+                - { path: robonix/primitive/camera/snapshot, description: "Capture one front colour frame." }
+                - { path: robonix/primitive/camera/nova2/frame, description: "Capture one front frame." }
+                - { path: robonix/primitive/camera/nova2/record, description: "Record the front camera." }
+
+  description:
+    summary: "Two Dobot Nova2 arms with Feetech jaws and four cameras at a chemistry bench."
+    can_do:
+      - "Describe the two six-axis Nova2 kinematic chains."
+      - "Expose independent arm and gripper providers."
+    cannot_do:
+      - "Represent manufacturer-accurate link meshes or collision clearances."
+      - "Model object contact or successful grasp outcomes."
+      - "Animate the fixed-open URDF jaw visuals from the standalone gripper state contract."
+    notes:
+      - "Use left_joint1..left_joint6 and right_joint1..right_joint6 in arm JointState messages."
+      - "The arm links use the official Nova2 kinematic origins; fixture placement and gripper geometry are synthetic."

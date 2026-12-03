@@ -38,6 +38,13 @@ def device_lost(error: BaseException) -> bool:
 class LiveWristCamera:
     # 848x480 @ 30: same field of view as 1280x720 (fx 435 vs 652.5). On this rig 1280x720 colour +
     # depth delivered < 1 frame/s from the left wrist D405 (2026-11-21, USB 3.2), 848x480@30 ~11/s.
+    def __new__(cls, *args: Any, **kwargs: Any):
+        # CHEM_HW_BACKEND=robonix: the same interface on the camera primitive's kept-open stream.
+        from chem_demo import robonix_hw
+        if cls is LiveWristCamera and robonix_hw.enabled():
+            return robonix_hw.RobonixWristCamera(*args, **kwargs)
+        return super().__new__(cls)
+
     def __init__(self, serial: str, width: int = 848, height: int = 480, fps: int = 30, warmup: int = 30):
         import pyrealsense2 as rs
 

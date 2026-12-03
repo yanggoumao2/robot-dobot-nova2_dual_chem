@@ -76,7 +76,7 @@ def exercise():
     check(list(joints("right").position) == list(right.position), "cross-arm state change")
 
     left_width = jaws("left")
-    info = call("right_gripper", GRIPPER + "info", {}, "mcp")
+    info = call("right_gripper", GRIPPER + "info", {}, "grpc")
     check(info.ok and info.opening_width_range_valid, "missing mock jaw travel")
     for op, args in (
         ("grip", {"relative_effort": 0.0, "relative_speed": 0.0,
@@ -84,11 +84,11 @@ def exercise():
         ("stop", {}),
         ("open", {"relative_speed": 0.0}),
     ):
-        reply = call("right_gripper", GRIPPER + op, args, "mcp")
+        reply = call("right_gripper", GRIPPER + op, args, "grpc")
         check(reply.ok, f"{op}: {reply.message}")
     goal = info.max_opening_width_m / 2
     result = call("right_gripper", GRIPPER + "move",
-                  {"opening_width_m": goal, "relative_speed": 0.0}, "mcp")
+                  {"opening_width_m": goal, "relative_speed": 0.0}, "grpc")
     check(result.ok, result.message)
     deadline = time.monotonic() + 10
     right_width = jaws("right")
@@ -131,7 +131,8 @@ def run(atlas_bin, capabilities):
             return process, output
 
         env = {**os.environ, "SCRIBE_LOG_DIR": logs}
-        atlas, _ = start([atlas_bin, "--listen", endpoint, "--capabilities", str(capabilities)],
+        atlas, _ = start([atlas_bin, "--listen", endpoint, "--capabilities", str(capabilities),
+                          "--capabilities", str(ROOT / "capabilities")],
                          "atlas", logs, env)
         with grpc.insecure_channel(endpoint, options=[("grpc.enable_http_proxy", 0)]) as wire:
             grpc.channel_ready_future(wire).result(timeout=10)

@@ -2,10 +2,10 @@ manifestVersion: 1
 
 package:
   name: org.dobot_atomic_skills.nova2_arm
-  version: 0.1.0
+  version: 0.2.0
   vendor: dobot-atomic-skills
-  description: Hardware-free Nova2 arm mock for named joint command and state streams.
-  tags: [primitive, arm, nova2, mock]
+  description: Nova2 arm primitive; config.backend selects the in-memory model or the real controller.
+  tags: [primitive, arm, nova2]
   maintainers:
     - Dobot Atomic Skills
   license: MIT
@@ -14,10 +14,23 @@ build: bash scripts/build.sh
 start: bash scripts/start.sh
 
 # The shared Robonix lifecycle Driver is selected automatically.
+# The nova2/* contracts are gRPC only, so Pilot never sees them as model tools.
 capabilities:
   - name: robonix/primitive/arm/joint_command
     transport: grpc
   - name: robonix/primitive/arm/joint_states
     transport: grpc
+  - name: robonix/primitive/arm/nova2/state
+    transport: grpc
+    path: capabilities/arm_state.v1.toml
+  - name: robonix/primitive/arm/nova2/dashboard
+    transport: grpc
+    path: capabilities/arm_dashboard.v1.toml
+  - name: robonix/primitive/arm/nova2/kinematics
+    transport: grpc
+    path: capabilities/arm_kinematics.v1.toml
+  - name: robonix/primitive/arm/nova2/move
+    transport: grpc
+    path: capabilities/arm_move.v1.toml
 
 depends: []

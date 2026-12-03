@@ -176,6 +176,10 @@ class Cameras:
     def _top_frame(self):
         if self.replay:
             return self._load("top.png")
+        from chem_demo import robonix_hw
+        if robonix_hw.enabled():   # the camera primitive keeps the stream and retries a stall itself
+            self.robonix_top = True
+            return robonix_hw.top_reference_frame()
         import pyrealsense2 as rs
         if self.overhead is None:
             stream, config = rs.pipeline(), rs.config()
@@ -214,6 +218,10 @@ class Cameras:
         stream, self.overhead = self.overhead, None
         if stream is not None:
             _quiet_stop(stream)
+        if getattr(self, "robonix_top", False):
+            from chem_demo import robonix_hw
+            robonix_hw.camera_stream("top", "close", "top_reference")
+            self.robonix_top = False
 
     def wrist_frame(self):
         if self.replay:

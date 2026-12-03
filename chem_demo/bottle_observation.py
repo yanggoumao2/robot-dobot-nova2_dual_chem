@@ -113,6 +113,9 @@ def _state_gate(before: dict[str, Any], after: dict[str, Any], *, expected_user:
 
 def read_passive_robot_state(ip: str) -> dict[str, Any]:
     """Read a fresh 30004 state packet on a new socket; no dashboard or motion commands."""
+    from chem_demo import robonix_hw
+    if robonix_hw.enabled():
+        return robonix_hw.passive_state(ip)
     from dobot_control.robots.dobot_api import DobotApiStatus
 
     stream = DobotApiStatus(ip, 30004)
@@ -136,6 +139,9 @@ def read_passive_robot_state(ip: str) -> dict[str, Any]:
 
 def read_gripper_position(port_name: str, servo_id: int, servo_range: list[int]) -> dict[str, Any]:
     """Read the gripper without using DobotGripper, whose constructor writes torque limit."""
+    from chem_demo import robonix_hw
+    if robonix_hw.enabled():
+        return robonix_hw.read_gripper_position(port_name)
     from third_party.feetech.scservo_sdk import PortHandler, sms_sts
 
     if len(servo_range) != 2 or int(servo_range[0]) == int(servo_range[1]):

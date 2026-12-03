@@ -1,0 +1,11 @@
+# Nova2 deployment contract. Source of truth for every package in this deployment:
+# each package's build copies this directory into its own capabilities/ before codegen.
+[contract]
+id = "robonix/primitive/arm/nova2/move"
+version = "1"
+kind = "primitive"
+idl = "nova2/srv/ArmMove.srv"
+description = "Queue one Nova2 MovL or JointMovJ and require the controller's exact status-0 echo."
+
+[mode]
+type = "rpc"

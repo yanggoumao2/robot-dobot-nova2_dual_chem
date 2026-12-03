@@ -1,0 +1,19 @@
+# mode = "oneshot": open, warm up, grab, close (colour bgr8; depth 16UC1 mm when depth=true).
+# mode = "stream": kept-open aligned colour+depth, undistorted (depth 32FC1 mm); flush, fresh_pair.
+# mode = "top_reference": kept-open colour stream remapped to the calibrated 1280x720 grid.
+# mode = "c920": one front-camera frame after settle_s.
+string mode
+int32 width
+int32 height
+int32 fps
+int32 warmup
+bool depth
+int32 flush
+bool fresh_pair
+float64 settle_s
+---
+bool ok
+string message
+sensor_msgs/Image color
+sensor_msgs/Image depth
+string metadata_json

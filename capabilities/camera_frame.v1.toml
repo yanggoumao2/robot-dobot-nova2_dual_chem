@@ -1,0 +1,11 @@
+# Nova2 deployment contract. Source of truth for every package in this deployment:
+# each package's build copies this directory into its own capabilities/ before codegen.
+[contract]
+id = "robonix/primitive/camera/nova2/frame"
+version = "1"
+kind = "primitive"
+idl = "nova2/srv/CameraFrame.srv"
+description = "Capture one colour (and optional aligned depth) frame from this camera."
+
+[mode]
+type = "rpc"

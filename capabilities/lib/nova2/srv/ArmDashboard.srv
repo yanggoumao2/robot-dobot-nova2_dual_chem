@@ -1,0 +1,8 @@
+# Whitelisted names only: EnableRobot DisableRobot ClearError PowerOn StopScript
+# SpeedFactor SpeedJ AccJ SpeedL AccL CP Tool User GetErrorID. Integer arguments.
+string name
+int32[] args
+---
+bool ok                # the command was sent; the controller's verdict is in reply
+string reply           # controller reply, e.g. "0,{},EnableRobot();"
+string message

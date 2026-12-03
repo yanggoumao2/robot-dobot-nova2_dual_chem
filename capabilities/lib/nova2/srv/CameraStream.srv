@@ -1,0 +1,8 @@
+# action = "describe" | "pause" | "resume" | "close" for the kept-open "stream" or "top_reference" mode.
+string action
+string mode
+int32 warmup
+---
+bool ok
+string message
+string info_json

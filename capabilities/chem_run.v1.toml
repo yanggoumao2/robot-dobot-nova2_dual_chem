@@ -1,0 +1,11 @@
+# Nova2 deployment contract. Source of truth for every package in this deployment:
+# each package's build copies this directory into its own capabilities/ before codegen.
+[contract]
+id = "robonix/skill/chem_demo/run"
+version = "1"
+kind = "skill"
+idl = "nova2/srv/ChemRun.srv"
+description = "Run the dual-arm chemistry demo (bottle handoff pour, beaker pour, titration, stirring); live=false only plans."
+
+[mode]
+type = "rpc"

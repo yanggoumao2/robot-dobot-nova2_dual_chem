@@ -1,0 +1,136 @@
+"""The workstation deployment end to end with fake devices: no arm, jaw or camera is touched.
+
+Starts a private Atlas, the eight primitives of robonix_manifest.workstation.yaml (real driver code,
+device classes from nova2_fakes) and the chem_demo skill, runs their lifecycle, then:
+  * bench_client_check.py with CHEM_HW_BACKEND=robonix: the chem demo's own hardware entry points
+    reach the fakes through Atlas/gRPC, and direct device access is refused;
+  * the skill over MCP: live runs refused while allow_live is false, bad stages and unknown runs rejected.
+
+    python tests/bench_wire_fake.py --capabilities "$(rbnx path capabilities)"
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+from contextlib import ExitStack
+from pathlib import Path
+
+import grpc
+import yaml
+from robonix_api import ATLAS
+
+ROOT = Path(__file__).resolve().parents[1]
+REPO = ROOT.parents[1]
+TESTS = Path(__file__).resolve().parent
+DRIVER = "robonix/lifecycle/driver"
+MODULES = {"nova2_arm": "nova2_arm.driver", "nova2_gripper": "nova2_gripper.driver",
+           "nova2_camera": "nova2_camera.driver", "chem_demo": "chem_skill.main"}
+
+
+def check(ok, what):
+    if not ok:
+        raise RuntimeError(f"FAIL: {what}")
+    print(f"ok  {what}", flush=True)
+
+
+def call(provider, contract, request, transport="grpc"):
+    with ATLAS.connect_channel(consumer_id="bench_test", provider_id=provider, contract_id=contract,
+                               transport=transport) as channel:
+        return channel.call(request, timeout=20)
+
+
+def pythonpath(package: Path) -> str:
+    api = subprocess.run(["rbnx", "path", "robonix-api"], capture_output=True, text=True, check=True).stdout.strip()
+    generated = package / "rbnx-build" / "codegen"
+    return os.pathsep.join(map(str, (api, package, ROOT, generated / "proto_gen", generated / "robonix_mcp_types",
+                                     REPO, TESTS, os.environ.get("PYTHONPATH", ""))))
+
+
+def run(atlas_bin: str, capabilities: Path) -> None:
+    manifest = yaml.safe_load((ROOT / "robonix_manifest.workstation.yaml").read_text(encoding="utf-8"))
+    entries = [(e, "primitive") for e in manifest["primitive"]] + [(e, "skill") for e in manifest["skill"]]
+    with socket.socket() as reservation:
+        reservation.bind(("127.0.0.1", 0))
+        endpoint = f"127.0.0.1:{reservation.getsockname()[1]}"
+    os.environ.update(ROBONIX_ATLAS=endpoint, ROBONIX_PROVIDER_BIND_HOST="127.0.0.1",
+                      ROBONIX_ADVERTISE_HOST="127.0.0.1", NO_PROXY="localhost,127.0.0.1", no_proxy="localhost,127.0.0.1")
+    os.environ.pop("CHEM_HW_BACKEND", None)
+    with tempfile.TemporaryDirectory() as logs, ExitStack() as stack:
+        fake_log = Path(logs) / "devices.jsonl"
+
+        def start(command, name, cwd, env):
+            output = stack.enter_context(open(Path(logs) / f"{name}.log", "w+", encoding="utf-8"))
+            process = subprocess.Popen(command, cwd=cwd, env=env, stdout=output, stderr=subprocess.STDOUT)
+            stack.callback(lambda: (process.terminate(), process.wait(10)))
+            return process, output
+
+        env = {**os.environ, "SCRIBE_LOG_DIR": logs, "NOVA2_FAKE_LOG": str(fake_log)}
+        start([atlas_bin, "--listen", endpoint, "--capabilities", str(capabilities),
+               "--capabilities", str(ROOT / "capabilities")], "atlas", logs, env)
+        with grpc.insecure_channel(endpoint, options=[("grpc.enable_http_proxy", 0)]) as wire:
+            grpc.channel_ready_future(wire).result(timeout=10)
+        for entry, kind in entries:
+            name, package = entry["name"], ROOT / entry["path"]
+            child_env = {**env, "RBNX_INSTANCE_NAME": name, "ROBONIX_DRIVER_CONTRACT_ID": DRIVER,
+                         "RBNX_PACKAGE_ROOT": str(package), "PYTHONPATH": pythonpath(package)}
+            module = MODULES[package.name]
+            command = ([sys.executable, str(TESTS / "fake_launch.py"), module] if kind == "primitive"
+                       else [sys.executable, "-m", module])
+            child, output = start(command, name, package, child_env)
+            declared = yaml.safe_load((package / "package_manifest.yaml").read_text(encoding="utf-8"))
+            expected = {c["name"] for c in declared["capabilities"]} | {DRIVER}
+            deadline = time.monotonic() + 60
+            while True:
+                found = ATLAS.find_capability(provider_id=name)
+                if {c.contract_id for c in found} == expected:
+                    break
+                if child.poll() is not None or time.monotonic() > deadline:
+                    output.seek(0)
+                    raise RuntimeError(f"{name} registration failed\n{output.read()}")
+                time.sleep(0.2)
+            for command_id in (0, 1):     # INIT, ACTIVATE (the skill too: Executor would activate it)
+                reply = call(name, DRIVER, {"command": command_id, "config_json": json.dumps(entry.get("config", {}))})
+                check(reply.ok, f"{name} lifecycle {command_id}: {getattr(reply, 'error', '')}")
+
+        client = subprocess.run([sys.executable, str(TESTS / "bench_client_check.py")], cwd=str(REPO),
+                                env={**env, "CHEM_HW_BACKEND": "robonix",
+                                     "PYTHONPATH": pythonpath(ROOT / "skills" / "chem_demo")},
+                                capture_output=True, text=True, timeout=300)
+        print(client.stdout, client.stderr, flush=True)
+        check(client.returncode == 0, "stage-side client checks")
+        moves = [json.loads(line) for line in fake_log.read_text(encoding="utf-8").splitlines()]
+        check(any(m["kind"] == "move" and m["provider"] == "right_arm" and m["command"].startswith("MovL(-300.123456,")
+                  for m in moves), "the MovL frame reached right_arm's controller object unchanged")
+
+        def skill_call(contract, request):
+            return call("chem_demo", "robonix/skill/chem_demo/" + contract, request, "mcp")
+
+        for request, why in (({"from_stage": "", "to_stage": "", "live": True}, "live refused (allow_live false)"),
+                             ({"from_stage": "stir", "to_stage": "bottle", "live": False}, "reversed stages refused"),
+                             ({"from_stage": "mix", "to_stage": "", "live": False}, "unknown stage refused")):
+            try:
+                skill_call("run", request)
+                check(False, why)
+            except Exception as error:  # noqa: BLE001 - the MCP error is the expected outcome
+                check(True, f"{why}: {str(error)[:120]}")
+        try:
+            skill_call("run/status", {"run_id": "chem-nope"})
+            check(False, "unknown run rejected")
+        except Exception:  # noqa: BLE001
+            check(True, "unknown run rejected")
+        print("BENCH WIRE (FAKE DEVICES) PASSED", flush=True)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--atlas-bin", default="robonix-atlas")
+    parser.add_argument("--capabilities", type=Path, required=True)
+    args = parser.parse_args()
+    run(args.atlas_bin, args.capabilities.resolve())

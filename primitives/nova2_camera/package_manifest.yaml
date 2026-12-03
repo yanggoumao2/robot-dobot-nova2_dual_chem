@@ -1,0 +1,34 @@
+# One camera of the Nova2 chemistry bench per instance:
+#   top_camera, left_wrist_camera, right_wrist_camera -> RealSense D405 (config.role selects the serial
+#   from chem_demo/camera_roles.json); front_camera -> the Logitech C920 (config.role: front).
+# All contracts are gRPC (frames are several MB; nothing here is a model tool).
+
+manifestVersion: 1
+
+package:
+  name: org.dobot_atomic_skills.nova2_camera
+  version: 0.1.0
+  vendor: dobot-atomic-skills
+  description: RealSense D405 and C920 cameras of the Nova2 chemistry bench.
+  tags: [primitive, camera, realsense]
+  maintainers:
+    - Dobot Atomic Skills
+  license: MIT
+
+build: bash scripts/build.sh
+start: bash scripts/start.sh
+
+capabilities:
+  - name: robonix/primitive/camera/snapshot
+    transport: grpc
+  - name: robonix/primitive/camera/nova2/frame
+    transport: grpc
+    path: capabilities/camera_frame.v1.toml
+  - name: robonix/primitive/camera/nova2/stream
+    transport: grpc
+    path: capabilities/camera_stream.v1.toml
+  - name: robonix/primitive/camera/nova2/record
+    transport: grpc
+    path: capabilities/camera_record.v1.toml
+
+depends: []

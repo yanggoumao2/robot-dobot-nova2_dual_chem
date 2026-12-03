@@ -1,0 +1,12 @@
+# action = "start" (path, progress_path, width, height, fps) | "poll" | "stop".
+string action
+string path
+string progress_path
+int32 width
+int32 height
+int32 fps
+---
+bool ok
+bool running
+int32 return_code      # -1 while running or never started
+string message
