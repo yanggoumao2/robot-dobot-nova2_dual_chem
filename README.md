@@ -90,3 +90,18 @@ rbnx boot -f robonix_manifest.workstation.yaml     # Pilot 需要 .env 中的 VL
 ```
 
 `NOVA2_PYTHON` 是 `/home/yxy/data/tools/nova2-venv`：以 `.venv-perception` 为底（`--system-site-packages`，不改动原环境），另装 robonix-api。
+
+## 用一句话指挥（Pilot）
+
+完整部署 `robonix_manifest.workstation.yaml`：8 个原语 + 5 个技能（整套 `chem_demo`，分段 `chem_bottle` / `chem_beaker` /
+`chem_titrate` / `chem_stir`）+ Pilot。`chem_demo/bench` 只读查看台面。Pilot 的守则在 `pilot/SOUL.md`。
+
+- 模型：阿里云百炼 OpenAI 兼容接口。key、接口地址、模型名放在工作站 `/home/yxy/data/tools/vlm.env`（权限 600，
+  不进仓库），变量名 `VLM_BASE_URL` / `VLM_API_KEY` / `VLM_MODEL`。qwen-plus 跟不上 Pilot 的 RTDL 计划格式（12-04 实测连续
+  输出错误的计划控制指令），用 qwen3.7-max。
+- 联网：工作站本身不能上外网；Pilot 经 Windows 代理的反向隧道（`ssh -N -R 127.0.0.1:18766:127.0.0.1:7897 hp-workstation`）
+  访问百炼，启动前设 `HTTPS_PROXY=http://127.0.0.1:18766`、`NO_PROXY=localhost,127.0.0.1`。
+- 真机确认：完整部署里每个技能 `allow_live: true` + `confirm_live: true`。Pilot 发起的真机运行先停在 PENDING，
+  操作员在工作站运行 `bash robonix/nova2/confirm.sh`（显示内容，输入 yes）后才运动；600 s 内不确认则取消、不运动。
+  确认不是 Robonix 能力，模型无法替人确认。
+- 对话：`rbnx ask "看一下化学台状态"`、`rbnx ask "预检一下滴定，不要动"`、`rbnx chat`（交互式）。
