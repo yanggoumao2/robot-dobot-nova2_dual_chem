@@ -53,9 +53,10 @@ class DobotArmRig:
         self.rig = None
         self.lock = threading.RLock()
 
-    def _connected(self):
-        if self.rig is None:
-            self.rig = self.driver._rig(self.side, self.profile, with_motion=True)
+    def _connected(self, with_motion: bool = False):
+        """Dashboard (+30004) for reads and IK; the motion port 30003 only once something must move."""
+        if self.rig is None or (with_motion and self.rig.motion is None):
+            self.rig = self.driver._rig(self.side, self.profile, with_motion=with_motion)
         return self.rig
 
     # -- contracts -----------------------------------------------------------------------------
@@ -95,7 +96,7 @@ class DobotArmRig:
         values = _finite(values, 6, kind)
         command = linear_frame(values[:3], values[3:]) if kind == "MovL" else joint_frame(values)
         with self.lock:
-            return self.driver._send_motion(self._connected(), command, kind)
+            return self.driver._send_motion(self._connected(with_motion=True), command, kind)
 
     def joint_feedback(self) -> dict[str, Any]:
         """30004 packet for the standard joint_states stream (read-only, own socket)."""

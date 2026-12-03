@@ -156,7 +156,9 @@ class FeetechJaw:
     def state(self) -> dict[str, Any]:
         now = time.time_ns()
         try:
-            code = self.read()
+            # Passive ReadPos while no command has opened the jaw: a state subscriber must not cause
+            # DobotGripper's torque-limit write.
+            code = int(self.read_passive()["position"])
         except Exception:  # noqa: BLE001 - one failed packet: report invalid width, keep streaming
             code = None
         moving = self._last is not None and code is not None and abs(code - self._last) > STILL_CODES
