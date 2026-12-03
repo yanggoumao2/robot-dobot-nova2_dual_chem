@@ -132,25 +132,28 @@ robot:
           exports:
             - provider_id: top_camera
               capabilities:
-                - { path: robonix/primitive/camera/snapshot, description: "Capture one colour frame." }
+                - { path: robonix/primitive/camera/snapshot, description: "Capture one top colour frame." }
                 - { path: robonix/primitive/camera/nova2/frame, description: "Capture colour and aligned depth." }
                 - { path: robonix/primitive/camera/nova2/stream, description: "Control the kept-open stream." }
+                - { path: robonix/primitive/camera/nova2/record, description: "Refused: only the front camera records." }
         - id: left_wrist_camera
           type: rgbd_camera
           exports:
             - provider_id: left_wrist_camera
               capabilities:
-                - { path: robonix/primitive/camera/snapshot, description: "Capture one colour frame." }
+                - { path: robonix/primitive/camera/snapshot, description: "Capture one left wrist colour frame." }
                 - { path: robonix/primitive/camera/nova2/frame, description: "Capture colour and aligned depth." }
                 - { path: robonix/primitive/camera/nova2/stream, description: "Control the kept-open stream." }
+                - { path: robonix/primitive/camera/nova2/record, description: "Refused: only the front camera records." }
         - id: right_wrist_camera
           type: rgbd_camera
           exports:
             - provider_id: right_wrist_camera
               capabilities:
-                - { path: robonix/primitive/camera/snapshot, description: "Capture one colour frame." }
+                - { path: robonix/primitive/camera/snapshot, description: "Capture one right wrist colour frame." }
                 - { path: robonix/primitive/camera/nova2/frame, description: "Capture colour and aligned depth." }
                 - { path: robonix/primitive/camera/nova2/stream, description: "Control the kept-open stream." }
+                - { path: robonix/primitive/camera/nova2/record, description: "Refused: only the front camera records." }
         - id: front_camera
           type: rgb_camera
           exports:
@@ -158,8 +161,8 @@ robot:
               capabilities:
                 - { path: robonix/primitive/camera/snapshot, description: "Capture one front colour frame." }
                 - { path: robonix/primitive/camera/nova2/frame, description: "Capture one front frame." }
+                - { path: robonix/primitive/camera/nova2/stream, description: "Refused: the C920 keeps no stream." }
                 - { path: robonix/primitive/camera/nova2/record, description: "Record the front camera." }
-
   description:
     summary: "Two Dobot Nova2 arms with Feetech jaws and four cameras at a chemistry bench."
     can_do:

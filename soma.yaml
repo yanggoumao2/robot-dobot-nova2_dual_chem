@@ -43,6 +43,14 @@ robot:
                   description: "Read the six left Nova2 joint positions in radians; velocity and effort fields are omitted."
                 - path: robonix/primitive/arm/joint_command
                   description: "Command the six named left Nova2 joint positions in radians; velocity and effort fields are omitted."
+                - path: robonix/primitive/arm/nova2/state
+                  description: "Controller state; only with config.backend dobot (refused in this simulation)."
+                - path: robonix/primitive/arm/nova2/dashboard
+                  description: "Controller dashboard command; only with config.backend dobot."
+                - path: robonix/primitive/arm/nova2/kinematics
+                  description: "Controller IK/FK; only with config.backend dobot."
+                - path: robonix/primitive/arm/nova2/move
+                  description: "Controller MovL/JointMovJ; only with config.backend dobot."
           components:
             - id: left_gripper
               type: parallel_jaw_gripper
@@ -63,6 +71,8 @@ robot:
                       description: "Stop left gripper jaw motion."
                     - path: robonix/primitive/gripper/state
                       description: "Read left gripper opening and simulated jaw-motion state; object contact is not modeled."
+                    - path: robonix/primitive/gripper/nova2/servo
+                      description: "Feetech jaw codes; only with config.backend feetech (refused in this simulation)."
 
         - id: right_arm
           type: manipulator
@@ -75,6 +85,14 @@ robot:
                   description: "Read the six right Nova2 joint positions in radians; velocity and effort fields are omitted."
                 - path: robonix/primitive/arm/joint_command
                   description: "Command the six named right Nova2 joint positions in radians; velocity and effort fields are omitted."
+                - path: robonix/primitive/arm/nova2/state
+                  description: "Controller state; only with config.backend dobot (refused in this simulation)."
+                - path: robonix/primitive/arm/nova2/dashboard
+                  description: "Controller dashboard command; only with config.backend dobot."
+                - path: robonix/primitive/arm/nova2/kinematics
+                  description: "Controller IK/FK; only with config.backend dobot."
+                - path: robonix/primitive/arm/nova2/move
+                  description: "Controller MovL/JointMovJ; only with config.backend dobot."
           components:
             - id: right_gripper
               type: parallel_jaw_gripper
@@ -95,6 +113,8 @@ robot:
                       description: "Stop right gripper jaw motion."
                     - path: robonix/primitive/gripper/state
                       description: "Read right gripper opening and simulated jaw-motion state; object contact is not modeled."
+                    - path: robonix/primitive/gripper/nova2/servo
+                      description: "Feetech jaw codes; only with config.backend feetech (refused in this simulation)."
   description:
     summary: "Two Dobot Nova2 arms on a synthetic shared desktop fixture."
     can_do:

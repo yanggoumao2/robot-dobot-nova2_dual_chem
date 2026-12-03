@@ -41,27 +41,38 @@ class DeploymentTest(unittest.TestCase):
                     self.assertNotIn(b"\r", data)
 
     def test_soma_exports_match_every_package_instance(self):
-        entries = self.deployment["primitive"]
-        expected = {f"{side}_{kind}" for side in ("left", "right") for kind in ("arm", "gripper")}
-        self.assertCountEqual([entry["name"] for entry in entries], expected)
-        exports = {}
-        for part in walk_parts(self.body["robot"]["components"]):
-            for export in part.get("exports", []):
-                names = exports.setdefault(export["provider_id"], set())
-                names.update(cap["path"] for cap in export["capabilities"])
-        self.assertEqual(set(exports), expected)
-        for entry in entries:
-            name = entry["name"]
-            with self.subTest(provider=name):
-                side, kind = name.split("_")
-                self.assertEqual(entry["config"]["side"], side)
-                package = read_yaml(ROOT / entry["path"] / "package_manifest.yaml")
-                contracts = {cap["name"] for cap in package["capabilities"]}
-                self.assertEqual(contracts, exports[name])
-                operations = ("joint_states", "joint_command") if kind == "arm" else (
-                    "info", "open", "move", "grip", "stop", "state"
-                )
-                self.assertEqual(contracts, {f"robonix/primitive/{kind}/{op}" for op in operations})
+        """Both deployments: every provider instance appears in Soma with exactly its package's contracts."""
+        for manifest_name in ("robonix_manifest.yaml", "robonix_manifest.workstation.yaml"):
+            deployment = read_yaml(ROOT / manifest_name)
+            body = read_yaml(ROOT / deployment["system"]["soma"]["robot_yaml"])
+            entries = deployment["primitive"] + deployment.get("skill", [])
+            exports = {}
+            for export in body["robot"].get("exports", []) + [
+                    e for part in walk_parts(body["robot"]["components"]) for e in part.get("exports", [])]:
+                exports.setdefault(export["provider_id"], set()).update(cap["path"] for cap in export["capabilities"])
+            self.assertEqual(set(exports), {entry["name"] for entry in entries}, manifest_name)
+            for entry in entries:
+                with self.subTest(deployment=manifest_name, provider=entry["name"]):
+                    package = read_yaml(ROOT / entry["path"] / "package_manifest.yaml")
+                    contracts = {cap["name"] for cap in package["capabilities"]}
+                    self.assertEqual(contracts, exports[entry["name"]])
+
+    def test_arm_and_jaw_packages_keep_the_standard_contracts(self):
+        for kind, operations in (("arm", ("joint_states", "joint_command")),
+                                 ("gripper", ("info", "open", "move", "grip", "stop", "state"))):
+            package = read_yaml(ROOT / "primitives" / f"nova2_{kind}" / "package_manifest.yaml")
+            contracts = {cap["name"] for cap in package["capabilities"]}
+            self.assertLessEqual({f"robonix/primitive/{kind}/{op}" for op in operations}, contracts)
+
+    def test_only_the_skill_is_model_visible(self):
+        """Pilot plans with MCP tools: device contracts stay gRPC, the chem_demo skill is MCP."""
+        deployment = read_yaml(ROOT / "robonix_manifest.workstation.yaml")
+        for entry in deployment["primitive"] + deployment["skill"]:
+            package = read_yaml(ROOT / entry["path"] / "package_manifest.yaml")
+            transports = {cap["transport"] for cap in package["capabilities"]}
+            expected = {"mcp"} if entry["path"].startswith("./skills/") else {"grpc"}
+            self.assertEqual(transports, expected, entry["name"])
+        self.assertFalse(read_yaml(ROOT / "robonix_manifest.workstation.yaml")["skill"][0]["config"]["allow_live"])
 
     def test_urdf_is_one_tree_with_twelve_named_arm_joints(self):
         links = [node.attrib["name"] for node in self.urdf.findall("link")]

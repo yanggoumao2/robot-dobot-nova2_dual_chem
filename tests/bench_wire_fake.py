@@ -112,19 +112,18 @@ def run(atlas_bin: str, capabilities: Path) -> None:
         def skill_call(contract, request):
             return call("chem_demo", "robonix/skill/chem_demo/" + contract, request, "mcp")
 
-        for request, why in (({"from_stage": "", "to_stage": "", "live": True}, "live refused (allow_live false)"),
-                             ({"from_stage": "stir", "to_stage": "bottle", "live": False}, "reversed stages refused"),
-                             ({"from_stage": "mix", "to_stage": "", "live": False}, "unknown stage refused")):
+        def refused(contract, request, reason, why):
             try:
-                skill_call("run", request)
-                check(False, why)
-            except Exception as error:  # noqa: BLE001 - the MCP error is the expected outcome
-                check(True, f"{why}: {str(error)[:120]}")
-        try:
-            skill_call("run/status", {"run_id": "chem-nope"})
-            check(False, "unknown run rejected")
-        except Exception:  # noqa: BLE001
-            check(True, "unknown run rejected")
+                skill_call(contract, request)
+            except Exception as error:  # noqa: BLE001 - the skill's own refusal is the expected outcome
+                check(reason in str(error), f"{why}: {str(error)[-160:]}")
+                return
+            check(False, why)
+
+        refused("run", {"from_stage": "", "to_stage": "", "live": True}, "allow_live", "live refused by the skill")
+        refused("run", {"from_stage": "stir", "to_stage": "bottle", "live": False}, "comes after", "reversed stages")
+        refused("run", {"from_stage": "mix", "to_stage": "", "live": False}, "unknown stage", "unknown stage")
+        refused("run/status", {"run_id": "chem-nope"}, "unknown chem_demo run", "unknown run id")
         print("BENCH WIRE (FAKE DEVICES) PASSED", flush=True)
 
 
