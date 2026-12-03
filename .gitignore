@@ -3,3 +3,4 @@ rbnx-build/
 robonix_mcp_types/
 primitives/*/capabilities/
 skills/*/capabilities/
+logs/

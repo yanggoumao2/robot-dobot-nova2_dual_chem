@@ -65,3 +65,28 @@ rbnx boot -f robonix_manifest.yaml
 单臂连杆的关节变换取自越疆 Nova2 描述，初始关节角沿用本项目的左右臂归位配置。双臂安装间距 0.60 m、夹爪外形和 80 mm 开口用于模拟。URDF 中固定张开的夹爪只用于展示，模拟运动后的开口以 `gripper/state` 为准。模型来源和关节限位记在 [URDF](urdf/nova2_dual.urdf)。
 
 本阶段覆盖能力发现、生命周期、关节指令和夹爪指令的反馈。机械臂按目标直接更新关节位置，夹爪模拟空载开合。接触、持物、碰撞、笛卡尔轨迹和相机均在本次验证范围之外。该版本的 Soma 运行状态监视器读取 ROS 2 关节反馈，本部署的实时关节值从 Atlas 发现的 gRPC 状态流读取。
+
+## 工作站真机部署（化学台 chem_demo）
+
+`robonix_manifest.workstation.yaml` 是 HP 工作站上的真机部署：两台 Nova2 控制器、两只 Feetech 夹爪、三台 D405 和 C920 都接在工作站上。与模拟部署的区别：
+
+| 实例 | 软件包与配置 | 说明 |
+| --- | --- | --- |
+| `left_arm`、`right_arm` | `nova2_arm`，`backend: dobot` | 本进程独占控制器 29999/30003/30004；`nova2/{state,dashboard,kinematics,move}` 走 chem-demo 原有 LiveDriver 代码（重试、MovL/JointMovJ 精确回显） |
+| `left_gripper`、`right_gripper` | `nova2_gripper`，`backend: feetech` | 本进程独占串口；`nova2/servo` 用演示调参时的 0–255 码；标准宽度接口按 91.6 mm 全开线性估计 |
+| `top_camera`、`left_wrist_camera`、`right_wrist_camera`、`front_camera` | `nova2_camera`，`role` | D405 按 `chem_demo/camera_roles.json` 取序列号；C920 单帧与录像 |
+| `chem_demo` | `skills/chem_demo` | MCP：`run`、`run/status`、`run/cancel`，以 `CHEM_HW_BACKEND=robonix` 启动 `chem_demo.run_full_flow` |
+
+设备相关接口全部是 gRPC，Pilot 只能看到 `chem_demo` 技能。启动时不打开任何设备，首个请求才连接。`allow_live` 默认 `false`：只能 `live=false` 规划预检；真机运动须在操作员守在急停旁时把它改为 `true` 再启动。取消会写 `calibration-data/chem-demo/STOP`，各段按原有停止逻辑自停，超时后两臂 StopScript；现场确认后删掉该文件才能再跑。
+
+工作站命令（工具装在 `/home/yxy/data/tools`，Robonix 源码 `/home/yxy/data/robonix/robonix-fb76dc9`）：
+
+```bash
+source /home/yxy/data/tools/robonix-env.sh        # rbnx、cargo、uv、NOVA2_PYTHON
+cd /home/yxy/data/projects/dobot-chem-demo/robonix/nova2
+rbnx build -f robonix_manifest.workstation.yaml
+python tests/bench_wire_fake.py --capabilities "$(rbnx path capabilities)"   # 假设备全链路，不碰硬件
+rbnx boot -f robonix_manifest.workstation.yaml     # Pilot 需要 .env 中的 VLM_BASE_URL / VLM_API_KEY / VLM_MODEL
+```
+
+`NOVA2_PYTHON` 是 `/home/yxy/data/tools/nova2-venv`：以 `.venv-perception` 为底（`--system-site-packages`，不改动原环境），另装 robonix-api。
