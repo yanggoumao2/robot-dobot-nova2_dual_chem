@@ -96,12 +96,20 @@ MODULES = {"bottle": "chem_demo.run_handoff", "beaker": "chem_demo.run_beaker_li
            "titrate": "chem_demo.run_dropper", "stir": "chem_demo.run_dropper"}
 
 
+def stage_pythonpath() -> str:
+    """The repo first, then whatever this process was given: under CHEM_HW_BACKEND=robonix the stages
+    need the Robonix client paths the skill put on PYTHONPATH (12-03: replacing it with the repo alone
+    made the bottle stage fail with "No module named 'robonix_api._generated'")."""
+    inherited = [p for p in os.environ.get("PYTHONPATH", "").split(os.pathsep) if p]
+    return os.pathsep.join([str(ROOT), *[p for p in inherited if p != str(ROOT)]])
+
+
 def run_stage(stage: str, argv: list[str], env_extra: dict[str, str] | None = None) -> int:
     """Each stage in its own process, exactly as when run by hand. 12-02 16:30 calling the stages'
     main() one after another in this process failed at the start of the beaker stage with "Failed to
     set torque mode for Feetech with ID 22": the left gripper's serial port from the bottle stage was
     not fully released. A process exit releases ports, camera handles and device leases for sure."""
-    env = {**os.environ, "PYTHONPATH": str(ROOT), **(env_extra or {})}
+    env = {**os.environ, "PYTHONPATH": stage_pythonpath(), **(env_extra or {})}
     proc = subprocess.run([sys.executable, "-X", "utf8", "-u", "-m", MODULES[stage], *argv], cwd=str(ROOT), env=env)
     return proc.returncode
 

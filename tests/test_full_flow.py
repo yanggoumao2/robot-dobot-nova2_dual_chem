@@ -190,3 +190,22 @@ class LabelByWristTest(RodTopMemoryTest):
             self.assertIs(got["rod"], seen[1])
             moved = [{"xy": [-250.0, -307.4]}, {"xy": [-376.5, -285.3]}]       # dropper moved: no guess
             self.assertIsNone(flow.label_by_last_wrist(moved))
+
+
+class StageEnvironmentTest(unittest.TestCase):
+    def test_stage_keeps_inherited_pythonpath_after_the_repo(self):
+        """Robonix mode: the stage process must still import robonix_api and the generated stubs."""
+        import os
+        seen = {}
+
+        def fake_run(argv, cwd, env):
+            seen.update(env)
+            return type("Done", (), {"returncode": 0})()
+
+        inherited = os.pathsep.join(["/opt/robonix-api", "/x/codegen/proto_gen", str(flow.ROOT)])
+        with patch.dict(os.environ, {"PYTHONPATH": inherited, "CHEM_HW_BACKEND": "robonix"}), \
+                patch.object(flow.subprocess, "run", side_effect=fake_run):
+            self.assertEqual(flow.run_stage("bottle", ["--preflight"]), 0)
+        self.assertEqual(seen["PYTHONPATH"].split(os.pathsep),
+                         [str(flow.ROOT), "/opt/robonix-api", "/x/codegen/proto_gen"])
+        self.assertEqual(seen["CHEM_HW_BACKEND"], "robonix")
