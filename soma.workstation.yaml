@@ -38,6 +38,40 @@ robot:
           description: "Read the state of a chemistry demo run."
         - path: robonix/skill/chem_demo/run/cancel
           description: "Cancel a chemistry demo run."
+        - path: robonix/skill/chem_demo/bench
+          description: "Read-only bench state: arms at the photo pose, STOP file, the running or last run."
+    - provider_id: chem_bottle
+      capabilities:
+        - path: robonix/skill/chem_demo/bottle
+          description: "Stage 1 alone: bottle handoff and pour into the left-balance beaker (photo pose to photo pose)."
+        - path: robonix/skill/chem_demo/bottle/status
+          description: "Read the state of a bottle run."
+        - path: robonix/skill/chem_demo/bottle/cancel
+          description: "Cancel a bottle run."
+    - provider_id: chem_beaker
+      capabilities:
+        - path: robonix/skill/chem_demo/beaker
+          description: "Stage 2 alone: left arm pours the left-balance beaker into the target beaker."
+        - path: robonix/skill/chem_demo/beaker/status
+          description: "Read the state of a beaker run."
+        - path: robonix/skill/chem_demo/beaker/cancel
+          description: "Cancel a beaker run."
+    - provider_id: chem_titrate
+      capabilities:
+        - path: robonix/skill/chem_demo/titrate
+          description: "Stage 3 alone: right arm takes the dropper and adds 5 drops at the target beaker centre."
+        - path: robonix/skill/chem_demo/titrate/status
+          description: "Read the state of a titrate run."
+        - path: robonix/skill/chem_demo/titrate/cancel
+          description: "Cancel a titrate run."
+    - provider_id: chem_stir
+      capabilities:
+        - path: robonix/skill/chem_demo/stir
+          description: "Stage 4 alone: right arm stirs the target beaker with the glass rod."
+        - path: robonix/skill/chem_demo/stir/status
+          description: "Read the state of a stir run."
+        - path: robonix/skill/chem_demo/stir/cancel
+          description: "Cancel a stir run."
   components:
     - id: base
       type: fixed_base

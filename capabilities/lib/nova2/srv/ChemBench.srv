@@ -1,0 +1,6 @@
+# Read-only state of the bench: both arms (mode, enabled, at the photo pose), the STOP file, the active
+# or last chem_demo run. verbose adds the poses.
+bool verbose
+---
+bool ready
+string summary

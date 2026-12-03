@@ -5,7 +5,7 @@ id = "robonix/skill/chem_demo/run"
 version = "1"
 kind = "skill"
 idl = "nova2/srv/ChemRun.srv"
-description = "Run the dual-arm chemistry demo (bottle handoff pour, beaker pour, titration, stirring); live=false only plans."
+description = "整套演示：依次执行瓶子交接倒液、烧杯倒液、滴定、玻璃棒搅拌（from_stage/to_stage 可截取一段，空=全部），段与段之间连贯不回拍照位。live=false 只规划预检不运动；live=true 先等待操作员确认再运动。"
 
 [mode]
 type = "rpc"

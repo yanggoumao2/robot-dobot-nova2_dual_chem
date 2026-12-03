@@ -1,0 +1,11 @@
+# Nova2 deployment contract. Source of truth for every package in this deployment:
+# each package's build copies this directory into its own capabilities/ before codegen.
+[contract]
+id = "robonix/skill/chem_demo/beaker"
+version = "1"
+kind = "skill"
+idl = "nova2/srv/ChemStage.srv"
+description = "第②段 烧杯倒液：左臂端起左天平上的烧杯，倒进试管架旁的目标烧杯，放回原处。开始前两臂须在拍照位、台面空闲；结束时两臂回拍照位并下使能。live=false 只用真实控制器和相机做规划预检、不运动；live=true 会先等待操作员确认，确认后机械臂才运动。异步：返回 run_id，用 /status 查询，/cancel 取消。"
+
+[mode]
+type = "rpc"

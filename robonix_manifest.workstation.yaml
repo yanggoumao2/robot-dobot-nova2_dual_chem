@@ -70,4 +70,16 @@ primitive:
 skill:
   - name: chem_demo
     path: ./skills/chem_demo
-    config: { allow_live: false, record: true, cancel_grace_s: 60 }
+    config: { allow_live: true, confirm_live: true, confirm_timeout_s: 600, record: true, cancel_grace_s: 60 }
+  - name: chem_bottle
+    path: ./skills/chem_bottle
+    config: { allow_live: true, confirm_live: true, confirm_timeout_s: 600, record: true, cancel_grace_s: 60 }
+  - name: chem_beaker
+    path: ./skills/chem_beaker
+    config: { allow_live: true, confirm_live: true, confirm_timeout_s: 600, record: true, cancel_grace_s: 60 }
+  - name: chem_titrate
+    path: ./skills/chem_titrate
+    config: { allow_live: true, confirm_live: true, confirm_timeout_s: 600, record: true, cancel_grace_s: 60 }
+  - name: chem_stir
+    path: ./skills/chem_stir
+    config: { allow_live: true, confirm_live: true, confirm_timeout_s: 600, record: true, cancel_grace_s: 60 }

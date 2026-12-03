@@ -4,7 +4,7 @@ package:
   name: org.dobot_atomic_skills.chem_demo
   version: 0.1.0
   vendor: dobot-atomic-skills
-  description: Dual-arm Nova2 chemistry demo (bottle handoff pour, beaker pour, titration, stirring) as one skill.
+  description: Dual-arm Nova2 chemistry demo, the whole flow as one skill, plus the read-only bench state. Each stage alone is a separate package (chem_bottle, chem_beaker, chem_titrate, chem_stir).
   tags: [skill, chemistry, nova2, dual-arm]
   maintainers:
     - Dobot Atomic Skills
@@ -24,5 +24,9 @@ capabilities:
   - name: robonix/skill/chem_demo/run/cancel
     transport: mcp
     path: capabilities/chem_run_cancel.v1.toml
+  # Read-only bench state (synchronous; no companions).
+  - name: robonix/skill/chem_demo/bench
+    transport: mcp
+    path: capabilities/chem_bench.v1.toml
 
 depends: []

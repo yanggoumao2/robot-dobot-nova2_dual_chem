@@ -1,0 +1,29 @@
+manifestVersion: 1
+
+package:
+  name: org.dobot_atomic_skills.chem_beaker
+  version: 0.1.0
+  vendor: dobot-atomic-skills
+  description: "Nova2 chemistry bench, one stage as a skill: beaker (photo pose to photo pose)."
+  tags: [skill, chemistry, nova2, dual-arm]
+  maintainers:
+    - Dobot Atomic Skills
+  license: MIT
+
+build: bash scripts/build.sh
+start: bash scripts/start.sh
+
+# Model-visible (MCP). One async capability per provider: robonix_api names an MCP tool after the last
+# contract segment, so each stage is its own provider. Code: ../chem_demo/chem_skill/stage_main.py.
+capabilities:
+  - name: robonix/skill/chem_demo/beaker
+    transport: mcp
+    path: capabilities/chem_beaker.v1.toml
+  - name: robonix/skill/chem_demo/beaker/status
+    transport: mcp
+    path: capabilities/chem_beaker_status.v1.toml
+  - name: robonix/skill/chem_demo/beaker/cancel
+    transport: mcp
+    path: capabilities/chem_beaker_cancel.v1.toml
+
+depends: []

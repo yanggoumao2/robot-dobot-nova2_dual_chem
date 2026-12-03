@@ -1,0 +1,11 @@
+# Nova2 deployment contract. Source of truth for every package in this deployment:
+# each package's build copies this directory into its own capabilities/ before codegen.
+[contract]
+id = "robonix/skill/chem_demo/bench"
+version = "1"
+kind = "skill"
+idl = "nova2/srv/ChemBench.srv"
+description = "查看化学台状态（只读，不运动）：两臂是否在拍照位、是否使能、有没有急停 STOP 文件、当前或上一次实验的结果。做任何实验前先调用它；ready=true 才能开始。"
+
+[mode]
+type = "rpc"

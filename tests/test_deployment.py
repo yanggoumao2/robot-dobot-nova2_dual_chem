@@ -72,22 +72,47 @@ class DeploymentTest(unittest.TestCase):
             transports = {cap["transport"] for cap in package["capabilities"]}
             expected = {"mcp"} if entry["path"].startswith("./skills/") else {"grpc"}
             self.assertEqual(transports, expected, entry["name"])
-        self.assertFalse(read_yaml(ROOT / "robonix_manifest.workstation.yaml")["skill"][0]["config"]["allow_live"])
+
+    def test_with_pilot_every_live_run_waits_for_the_operator(self):
+        """Kunyu 12-04: when a model asks for motion, a person confirms first. In the Pilot deployment every
+        skill that may move (allow_live) also has confirm_live; the whole flow and the four stages are there."""
+        deployment = read_yaml(ROOT / "robonix_manifest.workstation.yaml")
+        self.assertIn("pilot", deployment["system"])
+        names = [entry["name"] for entry in deployment["skill"]]
+        self.assertEqual(names, ["chem_demo", "chem_bottle", "chem_beaker", "chem_titrate", "chem_stir"])
+        for entry in deployment["skill"]:
+            with self.subTest(skill=entry["name"]):
+                cfg = entry["config"]
+                self.assertTrue(cfg.get("confirm_live") or not cfg.get("allow_live"))
+
+    def test_each_provider_serves_at_most_one_async_capability(self):
+        """robonix_api names an MCP tool after the last contract segment and async companions must be
+        <id>/status and <id>/cancel: two async capabilities in one provider would collide."""
+        deployment = read_yaml(ROOT / "robonix_manifest.workstation.yaml")
+        for entry in deployment["skill"]:
+            package = read_yaml(ROOT / entry["path"] / "package_manifest.yaml")
+            names = [cap["name"] for cap in package["capabilities"]]
+            tools = [n.rsplit("/", 1)[-1] for n in names]
+            self.assertEqual(len(tools), len(set(tools)), entry["name"])
+            business = [n for n in names if n + "/status" in names]
+            self.assertLessEqual(len(business), 1, entry["name"])
 
     def test_check_and_live_variants_differ_from_each_other_only_in_allow_live(self):
         """The check manifest can never move an arm; the live one is the same bench with allow_live on."""
         check = read_yaml(ROOT / "robonix_manifest.workstation.check.yaml")
         live = read_yaml(ROOT / "robonix_manifest.workstation.live.yaml")
-        self.assertFalse(check["skill"][0]["config"]["allow_live"])
-        self.assertTrue(live["skill"][0]["config"]["allow_live"])
+        self.assertTrue(all(not e["config"]["allow_live"] for e in check["skill"]))
+        self.assertTrue(all(e["config"]["allow_live"] for e in live["skill"]))
         for manifest in (check, live):
             self.assertNotIn("pilot", manifest["system"])
-        live["skill"][0]["config"]["allow_live"] = False
+        for entry in live["skill"]:
+            entry["config"]["allow_live"] = False
         live["name"] = check["name"]
         self.assertEqual(live, check)
         full = read_yaml(ROOT / "robonix_manifest.workstation.yaml")
         self.assertEqual(check["primitive"], full["primitive"])
-        self.assertEqual(check["skill"], full["skill"])
+        strip = lambda skills: [(e["name"], e["path"]) for e in skills]      # noqa: E731
+        self.assertEqual(strip(check["skill"]), strip(full["skill"]))
 
     def test_urdf_is_one_tree_with_twelve_named_arm_joints(self):
         links = [node.attrib["name"] for node in self.urdf.findall("link")]

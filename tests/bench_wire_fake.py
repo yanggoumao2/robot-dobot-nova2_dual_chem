@@ -31,7 +31,8 @@ REPO = ROOT.parents[1]
 TESTS = Path(__file__).resolve().parent
 DRIVER = "robonix/lifecycle/driver"
 MODULES = {"nova2_arm": "nova2_arm.driver", "nova2_gripper": "nova2_gripper.driver",
-           "nova2_camera": "nova2_camera.driver", "chem_demo": "chem_skill.main"}
+           "nova2_camera": "nova2_camera.driver", "chem_demo": "chem_skill.main",
+           **{f"chem_{s}": "chem_skill.stage_main" for s in ("bottle", "beaker", "titrate", "stir")}}
 
 
 def check(ok, what):
@@ -49,8 +50,9 @@ def call(provider, contract, request, transport="grpc"):
 def pythonpath(package: Path) -> str:
     api = subprocess.run(["rbnx", "path", "robonix-api"], capture_output=True, text=True, check=True).stdout.strip()
     generated = package / "rbnx-build" / "codegen"
-    return os.pathsep.join(map(str, (api, package, ROOT, generated / "proto_gen", generated / "robonix_mcp_types",
-                                     REPO, TESTS, os.environ.get("PYTHONPATH", ""))))
+    shared = ROOT / "skills" / "chem_demo"          # the stage packages run chem_skill from here
+    return os.pathsep.join(map(str, (api, package, shared, ROOT, generated / "proto_gen",
+                                     generated / "robonix_mcp_types", REPO, TESTS, os.environ.get("PYTHONPATH", ""))))
 
 
 def run(atlas_bin: str, capabilities: Path) -> None:
@@ -80,6 +82,8 @@ def run(atlas_bin: str, capabilities: Path) -> None:
             name, package = entry["name"], ROOT / entry["path"]
             child_env = {**env, "RBNX_INSTANCE_NAME": name, "ROBONIX_DRIVER_CONTRACT_ID": DRIVER,
                          "RBNX_PACKAGE_ROOT": str(package), "PYTHONPATH": pythonpath(package)}
+            if package.name.startswith("chem_") and package.name != "chem_demo":
+                child_env["CHEM_STAGE"] = package.name[len("chem_"):]
             module = MODULES[package.name]
             command = ([sys.executable, str(TESTS / "fake_launch.py"), module] if kind == "primitive"
                        else [sys.executable, "-m", module])
@@ -120,7 +124,33 @@ def run(atlas_bin: str, capabilities: Path) -> None:
                 return
             check(False, why)
 
-        refused("run", {"from_stage": "", "to_stage": "", "live": True}, "allow_live", "live refused by the skill")
+        # The Pilot deployment: live allowed, but only after the operator confirms (nothing starts before).
+        ready = call("chem_demo", "robonix/skill/chem_demo/bench", {"verbose": True}, "mcp")
+        check("左臂" in ready.summary and "右臂" in ready.summary, f"bench state: {ready.summary.splitlines()[:2]}")
+        with ATLAS.connect_channel(consumer_id="bench_test", provider_id="chem_titrate",
+                                   contract_id="robonix/skill/chem_demo/titrate", transport="mcp") as channel:
+            started = channel.call({"live": True}, timeout=20)
+            state = channel.status()
+            check(state.state == "PENDING" and "chem_skill.confirm" in state.detail,
+                  f"live titrate waits for the operator: {state.state}")
+            busy = call("chem_demo", "robonix/skill/chem_demo/bench", {"verbose": False}, "mcp")
+            check(not busy.ready and "滴定" in busy.summary, "bench shows the pending titrate run")
+            try:
+                call("chem_stir", "robonix/skill/chem_demo/stir", {"live": False}, "mcp")
+                check(False, "a second provider must not start while titrate holds the bench")
+            except Exception as error:  # noqa: BLE001 - the expected refusal
+                check("占用" in str(error), "a second provider is refused while the bench is held")
+            reply = channel.cancel()
+            check(reply.accepted and "nothing moved" in reply.detail, f"cancel while pending: {reply.detail}")
+            for _ in range(20):
+                state = channel.status()
+                if state.state == "CANCELED":
+                    break
+                time.sleep(0.3)
+            check(state.state == "CANCELED", f"pending titrate canceled ({started.run_id})")
+        stop_file = REPO / "calibration-data" / "chem-demo" / "STOP"
+        check(not stop_file.exists() or "canceled by Robonix skill run" not in stop_file.read_text(encoding="utf-8"),
+              "canceling a pending run writes no STOP file")
         refused("run", {"from_stage": "stir", "to_stage": "bottle", "live": False}, "comes after", "reversed stages")
         refused("run", {"from_stage": "mix", "to_stage": "", "live": False}, "unknown stage", "unknown stage")
         refused("run/status", {"run_id": "chem-nope"}, "unknown chem_demo run", "unknown run id")

@@ -1,0 +1,11 @@
+# Nova2 deployment contract. Source of truth for every package in this deployment:
+# each package's build copies this directory into its own capabilities/ before codegen.
+[contract]
+id = "robonix/skill/chem_demo/titrate/cancel"
+version = "1"
+kind = "skill"
+idl = "nova2/srv/ChemRunCancel.srv"
+description = "Cancel a chem_demo titrate run: the stage stops itself, then both arms get StopScript."
+
+[mode]
+type = "rpc"

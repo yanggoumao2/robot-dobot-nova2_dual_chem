@@ -1,0 +1,11 @@
+# Nova2 deployment contract. Source of truth for every package in this deployment:
+# each package's build copies this directory into its own capabilities/ before codegen.
+[contract]
+id = "robonix/skill/chem_demo/beaker/status"
+version = "1"
+kind = "skill"
+idl = "nova2/srv/ChemRunStatus.srv"
+description = "Status of a chem_demo beaker run (PENDING while waiting for the operator, RUNNING, SUCCEEDED, FAILED, CANCELED)."
+
+[mode]
+type = "rpc"

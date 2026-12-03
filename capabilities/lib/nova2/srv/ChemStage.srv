@@ -1,0 +1,7 @@
+# One stage of the chemistry demo, from the photo pose back to the photo pose.
+# live=false plans it with the real controllers and cameras and sends no motion.
+# live=true waits for the operator's confirmation (when the deployment requires it), then moves.
+bool live
+---
+string run_id
+string detail

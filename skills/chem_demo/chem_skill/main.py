@@ -1,4 +1,5 @@
-"""Robonix entry of the chem_demo skill: run / run/status / run/cancel over MCP.
+"""Robonix entry of the chem_demo skill: the whole flow (run / run/status / run/cancel) and the
+read-only bench state (bench) over MCP. Each stage alone is its own provider (chem_skill.stage_main).
 
 The skill never touches a device. Its runs start chem_demo.run_full_flow with CHEM_HW_BACKEND=robonix,
 so each stage reaches the arms, jaws and cameras through the primitives registered in Atlas.
@@ -7,11 +8,11 @@ so each stage reaches the arms, jaws and cameras through the primitives register
 from __future__ import annotations
 
 import os
-import sys
-from pathlib import Path
 
-from robonix_api import ATLAS, Deferred, Err, Ok, Skill
+from robonix_api import Err, Ok, Skill
 from nova2_mcp import (
+    ChemBench_Request,
+    ChemBench_Response,
     ChemRun_Request,
     ChemRun_Response,
     ChemRunCancel_Request,
@@ -20,41 +21,19 @@ from nova2_mcp import (
     ChemRunStatus_Response,
 )
 
+from chem_skill.common import activate_runner, config_error
 from chem_skill.runner import FlowRunner
-
-REPO_ROOT = Path(__file__).resolve().parents[5]
-REQUIRED = {
-    "robonix/primitive/arm/nova2/move": ("left_arm", "right_arm"),
-    "robonix/primitive/gripper/nova2/servo": ("left_gripper", "right_gripper"),
-    "robonix/primitive/camera/nova2/frame": ("top_camera", "left_wrist_camera", "right_wrist_camera", "front_camera"),
-}
 
 skill = Skill(id=os.environ.get("RBNX_INSTANCE_NAME", "chem_demo"), namespace="robonix/skill/chem_demo")
 runner: FlowRunner | None = None
 settings: dict = {}
 
 
-def _stop_arms():
-    from chem_demo.robonix_hw import stop_arms
-    return stop_arms()
-
-
-def _release_devices():
-    from chem_demo.robonix_hw import RPC, close_cameras, provider
-    close_cameras()
-    try:
-        RPC(provider("camera", "front"), "robonix/primitive/camera/nova2/record", action="stop")
-    except Exception:  # noqa: BLE001 - no recording running
-        pass
-
-
 @skill.on_init
 def init(cfg: dict):
-    unknown = set(cfg) - {"allow_live", "python", "record", "cancel_grace_s"}
-    if unknown:
-        return Err(f"unsupported config key(s): {', '.join(sorted(unknown))}")
-    if not isinstance(cfg.get("allow_live", False), bool):
-        return Err("config.allow_live must be true or false")
+    error = config_error(cfg)
+    if error:
+        return Err(error)
     settings.clear()
     settings.update(cfg)
     return Ok()
@@ -64,19 +43,8 @@ def init(cfg: dict):
 def activate():
     """Bind to the bench primitives; wait (Deferred) until all eight are registered."""
     global runner
-    missing = []
-    for contract, providers in REQUIRED.items():
-        found = {c.provider_id for c in ATLAS.find_capability(contract_id=contract, transport="grpc")}
-        missing += [p for p in providers if p not in found]
-    if missing:
-        return Deferred(f"bench primitives not ready: {', '.join(missing)}")
-    if runner is None:
-        runner = FlowRunner(REPO_ROOT, settings.get("python") or sys.executable,
-                            allow_live=bool(settings.get("allow_live", False)),
-                            record=bool(settings.get("record", True)),
-                            cancel_grace_s=float(settings.get("cancel_grace_s", 60)),
-                            stop_arms=_stop_arms, release_devices=_release_devices)
-    return Ok()
+    runner, result = activate_runner(runner, settings)
+    return result
 
 
 @skill.on_deactivate
@@ -117,6 +85,14 @@ def run_status(req: ChemRunStatus_Request) -> ChemRunStatus_Response:
 def run_cancel(req: ChemRunCancel_Request) -> ChemRunCancel_Response:
     accepted, detail = _runner().cancel(req.run_id)
     return ChemRunCancel_Response(accepted=accepted, detail=detail)
+
+
+@skill.mcp("robonix/skill/chem_demo/bench",
+           description="查看化学台状态（只读）：两臂是否在拍照位、是否使能，有没有 STOP 文件，当前或上一次运行。")
+def bench(req: ChemBench_Request) -> ChemBench_Response:
+    from chem_skill.bench import bench_state
+    ready, summary = bench_state(_runner(), verbose=bool(req.verbose))
+    return ChemBench_Response(ready=ready, summary=summary)
 
 
 if __name__ == "__main__":
