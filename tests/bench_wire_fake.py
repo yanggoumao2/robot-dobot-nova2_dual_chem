@@ -130,6 +130,11 @@ def run(atlas_bin: str, capabilities: Path) -> None:
                                 cwd=str(REPO), env={**env, "PYTHONPATH": pythonpath(ROOT / "skills" / "chem_demo")},
                                 capture_output=True, text=True, timeout=600)
         print(driven.stdout[-3000:], driven.stderr[-2000:], flush=True)
+        stop_file = REPO / "calibration-data" / "chem-demo" / "STOP"
+        stray = stop_file.exists() and "canceled by Robonix skill run" in stop_file.read_text(encoding="utf-8")
+        if stray:
+            stop_file.unlink()     # written by this test's own skill; a real operator STOP never matches
+        check(not stray, "the followed run was not canceled behind the client's back (no STOP file)")
         check("already active" in driven.stdout and "started chem-" in driven.stdout
               and any(s in driven.stdout for s in (" SUCCEEDED: ", " FAILED: ")), "bench_run_skill.py drives a run")
         print("BENCH WIRE (FAKE DEVICES) PASSED", flush=True)

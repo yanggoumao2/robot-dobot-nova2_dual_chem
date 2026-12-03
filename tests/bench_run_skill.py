@@ -9,7 +9,8 @@ Without Pilot nothing calls Executor, so this does what Executor does on a skill
 
 It prints the skill's status (state + last flow log line) whenever it changes, and exits 0 only on
 SUCCEEDED. Ctrl-C / SIGTERM while following a run asks the skill to cancel it (the stages' STOP path,
-then StopScript on both arms).
+then StopScript on both arms). The run channel stays open for the whole run: in Robonix, closing an
+async run channel early cancels the run. --cancel (another process) calls run/cancel for the latest run.
 """
 
 from __future__ import annotations
@@ -56,14 +57,20 @@ def tool(name: str, **request):
     return call(TOOLS + name, request, "mcp")
 
 
-def follow(run_id: str) -> int:
+def follow(channel, run_id: str) -> int:
+    """Poll through the run channel's own status companion; the channel stays open until the run ends.
+
+    Robonix semantics: closing an async run channel before its run is terminal cancels the run
+    (robonix_api _Execution._close calls the /cancel companion). So the channel is closed only after a
+    terminal status, and a signal cancels through the same channel.
+    """
     canceled = []
 
     def on_signal(signum, _frame):
         if not canceled:
             canceled.append(signum)
             print(f"signal {signum}: cancel {run_id}", flush=True)
-            reply = tool("run/cancel", run_id=run_id)
+            reply = channel.cancel()
             print(f"cancel -> accepted={reply.accepted} {reply.detail}", flush=True)
 
     signal.signal(signal.SIGINT, on_signal)
@@ -71,7 +78,7 @@ def follow(run_id: str) -> int:
     last = None
     while True:
         try:
-            reply = tool("run/status", run_id=run_id)
+            reply = channel.status()
         except Exception as error:  # noqa: BLE001 - one failed poll is not the run failing
             print(f"{time.strftime('%T')} status poll failed: {error}", flush=True)
             time.sleep(3)
@@ -98,9 +105,12 @@ def main() -> int:
         print(json.dumps({"accepted": reply.accepted, "detail": reply.detail}, ensure_ascii=False))
         return 0 if reply.accepted else 1
     activate()
-    reply = tool("run", from_stage=args.from_stage, to_stage=args.to_stage, live=bool(args.live))
-    print(f"{time.strftime('%T')} started {reply.run_id}: {reply.detail}", flush=True)
-    return follow(reply.run_id)
+    with ATLAS.connect_channel(consumer_id="bench_run_skill", provider_id=SKILL, contract_id=TOOLS + "run",
+                               transport="mcp") as channel:
+        reply = channel.call({"from_stage": args.from_stage, "to_stage": args.to_stage, "live": bool(args.live)},
+                             timeout=60)
+        print(f"{time.strftime('%T')} started {reply.run_id}: {reply.detail}", flush=True)
+        return follow(channel, reply.run_id)
 
 
 if __name__ == "__main__":
