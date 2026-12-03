@@ -124,6 +124,14 @@ def run(atlas_bin: str, capabilities: Path) -> None:
         refused("run", {"from_stage": "stir", "to_stage": "bottle", "live": False}, "comes after", "reversed stages")
         refused("run", {"from_stage": "mix", "to_stage": "", "live": False}, "unknown stage", "unknown stage")
         refused("run/status", {"run_id": "chem-nope"}, "unknown chem_demo run", "unknown run id")
+        # The bench driver script: finds the skill ACTIVE, starts a plan-only run and follows it to the
+        # end (against fake cameras the flow itself may fail; the client path is what is checked).
+        driven = subprocess.run([sys.executable, str(TESTS / "bench_run_skill.py"), "--preflight", "--to", "bottle"],
+                                cwd=str(REPO), env={**env, "PYTHONPATH": pythonpath(ROOT / "skills" / "chem_demo")},
+                                capture_output=True, text=True, timeout=600)
+        print(driven.stdout[-3000:], driven.stderr[-2000:], flush=True)
+        check("already active" in driven.stdout and "started chem-" in driven.stdout
+              and any(s in driven.stdout for s in (" SUCCEEDED: ", " FAILED: ")), "bench_run_skill.py drives a run")
         print("BENCH WIRE (FAKE DEVICES) PASSED", flush=True)
 
 

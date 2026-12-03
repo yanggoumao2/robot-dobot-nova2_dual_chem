@@ -74,6 +74,21 @@ class DeploymentTest(unittest.TestCase):
             self.assertEqual(transports, expected, entry["name"])
         self.assertFalse(read_yaml(ROOT / "robonix_manifest.workstation.yaml")["skill"][0]["config"]["allow_live"])
 
+    def test_check_and_live_variants_differ_from_each_other_only_in_allow_live(self):
+        """The check manifest can never move an arm; the live one is the same bench with allow_live on."""
+        check = read_yaml(ROOT / "robonix_manifest.workstation.check.yaml")
+        live = read_yaml(ROOT / "robonix_manifest.workstation.live.yaml")
+        self.assertFalse(check["skill"][0]["config"]["allow_live"])
+        self.assertTrue(live["skill"][0]["config"]["allow_live"])
+        for manifest in (check, live):
+            self.assertNotIn("pilot", manifest["system"])
+        live["skill"][0]["config"]["allow_live"] = False
+        live["name"] = check["name"]
+        self.assertEqual(live, check)
+        full = read_yaml(ROOT / "robonix_manifest.workstation.yaml")
+        self.assertEqual(check["primitive"], full["primitive"])
+        self.assertEqual(check["skill"], full["skill"])
+
     def test_urdf_is_one_tree_with_twelve_named_arm_joints(self):
         links = [node.attrib["name"] for node in self.urdf.findall("link")]
         joints = self.urdf.findall("joint")
