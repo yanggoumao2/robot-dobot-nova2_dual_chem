@@ -1,6 +1,6 @@
 """The workstation deployment end to end with fake devices: no arm, jaw or camera is touched.
 
-Starts a private Atlas, the eight primitives of robonix_manifest.workstation.yaml (real driver code,
+Starts a private Atlas, the eight primitives of robonix_manifest.yaml (real driver code,
 device classes from nova2_fakes) and the chem_demo skill, runs their lifecycle, then:
   * bench_client_check.py with CHEM_HW_BACKEND=robonix: the chem demo's own hardware entry points
     reach the fakes through Atlas/gRPC, and direct device access is refused;
@@ -27,7 +27,7 @@ import yaml
 from robonix_api import ATLAS
 
 ROOT = Path(__file__).resolve().parents[1]
-REPO = ROOT.parents[1]
+REPO = ROOT
 TESTS = Path(__file__).resolve().parent
 DRIVER = "robonix/lifecycle/driver"
 MODULES = {"nova2_arm": "nova2_arm.driver", "nova2_gripper": "nova2_gripper.driver",
@@ -56,7 +56,7 @@ def pythonpath(package: Path) -> str:
 
 
 def run(atlas_bin: str, capabilities: Path) -> None:
-    manifest = yaml.safe_load((ROOT / "robonix_manifest.workstation.yaml").read_text(encoding="utf-8"))
+    manifest = yaml.safe_load((ROOT / "robonix_manifest.yaml").read_text(encoding="utf-8"))
     entries = [(e, "primitive") for e in manifest["primitive"]] + [(e, "skill") for e in manifest["skill"]]
     with socket.socket() as reservation:
         reservation.bind(("127.0.0.1", 0))

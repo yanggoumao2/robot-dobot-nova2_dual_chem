@@ -1,6 +1,30 @@
+# Robonix build and boot output
 rbnx-boot/
 rbnx-build/
 robonix_mcp_types/
 primitives/*/capabilities/
 skills/*/capabilities/
 logs/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+/.venv-*
+.pytest_cache/
+
+# Secrets (the Pilot model key lives outside the repository)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Bench data: calibration, models, run logs, recordings (machine-local; see README)
+/calibration-data
+/run_*_[0-9]*.json
+
+# Local working material that is not part of the deployment
+showcase/
+local/

@@ -7,7 +7,7 @@ if [[ -z "$PKG_ROOT" ]]; then
   PKG_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 fi
 
-# The deployment's Nova2 contracts live once in robonix/nova2/capabilities; every package
+# The deployment's Nova2 contracts live once in capabilities/; every package
 # generates its bindings from the same copy.
 rm -rf "$PKG_ROOT/capabilities"
 cp -r "$PKG_ROOT/../../capabilities" "$PKG_ROOT/capabilities"

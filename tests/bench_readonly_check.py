@@ -1,6 +1,6 @@
 """Read-only check of the real bench through Robonix: nothing is enabled, moved or commanded.
 
-Run with CHEM_HW_BACKEND=robonix against a booted robonix_manifest.workstation.check.yaml. Uses only:
+Run with CHEM_HW_BACKEND=robonix against a booted robonix_manifest.check.yaml. Uses only:
   arm      nova2/state (passive 30004 and dashboard GetAngle/RobotMode/GetPose), nova2/kinematics (the
            controller computes IK/FK of the CURRENT pose; no motion)
   jaw      nova2/servo op=read_passive (ReadPos only; no torque-limit write)

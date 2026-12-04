@@ -104,7 +104,7 @@ class FlowRunner:
             self.pending_file.write_text(f"{run_id}\n{what}\n{time.strftime('%F %T')}\n", encoding="utf-8")
             run.state = "PENDING"
             run.detail = (f"等待操作员确认真机运行（{what}）：请操作员在工作站运行 "
-                          f"`bash robonix/nova2/confirm.sh {run_id}`（底层 chem_skill.confirm），"
+                          f"`bash confirm.sh {run_id}`（底层 chem_skill.confirm），"
                           f"{self.confirm_timeout_s:.0f} s 内未确认则取消，不会运动")
             waiter = threading.Thread(target=self._await_confirmation, args=(run, what), daemon=True)
             run.threads.append(waiter)

@@ -40,7 +40,7 @@ def activate() -> None:
 
     providers = ATLAS.query(id=SKILL)
     if not providers:
-        raise SystemExit("chem_demo is not registered: boot robonix_manifest.workstation.live.yaml first")
+        raise SystemExit("chem_demo is not registered: boot robonix_manifest.live.yaml first")
     state = LifecycleState(providers[0].state)
     if state == LifecycleState.ACTIVE:
         print("skill chem_demo already active", flush=True)

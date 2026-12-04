@@ -12,7 +12,7 @@ from robonix_api import ATLAS, Deferred, Ok
 
 from chem_skill.runner import FlowRunner
 
-REPO_ROOT = Path(__file__).resolve().parents[5]
+REPO_ROOT = Path(__file__).resolve().parents[3]
 REQUIRED = {
     "robonix/primitive/arm/nova2/move": ("left_arm", "right_arm"),
     "robonix/primitive/gripper/nova2/servo": ("left_gripper", "right_gripper"),

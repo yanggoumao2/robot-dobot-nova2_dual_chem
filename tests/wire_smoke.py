@@ -111,7 +111,7 @@ def stop_process(process):
 
 
 def run(atlas_bin, capabilities):
-    manifest = yaml.safe_load((ROOT / "robonix_manifest.yaml").read_text(encoding="utf-8"))
+    manifest = yaml.safe_load((ROOT / "robonix_manifest.sim.yaml").read_text(encoding="utf-8"))
     entries = manifest["primitive"]
     for entry in entries:
         if ensure_proto_gen(ROOT / entry["path"]) is None:

@@ -1,13 +1,12 @@
 manifestVersion: 1
 
 package:
-  name: org.dobot_atomic_skills.nova2_arm
+  name: robonix.primitive.dobot.nova2_chem.arm
   version: 0.2.0
-  vendor: dobot-atomic-skills
   description: Nova2 arm primitive; config.backend selects the in-memory model or the real controller.
   tags: [primitive, arm, nova2]
   maintainers:
-    - Dobot Atomic Skills
+    - Kunyu Yang <kyyang26@m.fudan.edu.cn>
   license: MIT
 
 build: bash scripts/build.sh

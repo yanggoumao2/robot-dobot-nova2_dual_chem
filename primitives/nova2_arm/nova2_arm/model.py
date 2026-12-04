@@ -76,7 +76,7 @@ def joint_names(side: str) -> tuple[str, ...]:
 
 def _default_home_positions(side: str) -> tuple[float, ...]:
     """Read calibrated home angles directly without importing task_skills."""
-    layout_path = Path(__file__).resolve().parents[5] / "task_skills" / "layout.py"
+    layout_path = Path(__file__).resolve().parents[3] / "task_skills" / "layout.py"
     if not layout_path.is_file():
         raise RuntimeError(f"Nova2 home layout is missing: {layout_path}")
 

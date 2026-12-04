@@ -6,13 +6,12 @@
 manifestVersion: 1
 
 package:
-  name: org.dobot_atomic_skills.nova2_camera
+  name: robonix.primitive.dobot.nova2_chem.camera
   version: 0.1.0
-  vendor: dobot-atomic-skills
   description: RealSense D405 and C920 cameras of the Nova2 chemistry bench.
   tags: [primitive, camera, realsense]
   maintainers:
-    - Dobot Atomic Skills
+    - Kunyu Yang <kyyang26@m.fudan.edu.cn>
   license: MIT
 
 build: bash scripts/build.sh

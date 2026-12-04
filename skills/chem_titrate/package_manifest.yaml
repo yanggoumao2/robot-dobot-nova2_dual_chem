@@ -1,13 +1,12 @@
 manifestVersion: 1
 
 package:
-  name: org.dobot_atomic_skills.chem_titrate
+  name: robonix.skill.nova2_chem.titrate
   version: 0.1.0
-  vendor: dobot-atomic-skills
   description: "Nova2 chemistry bench, one stage as a skill: titrate (photo pose to photo pose)."
   tags: [skill, chemistry, nova2, dual-arm]
   maintainers:
-    - Dobot Atomic Skills
+    - Kunyu Yang <kyyang26@m.fudan.edu.cn>
   license: MIT
 
 build: bash scripts/build.sh

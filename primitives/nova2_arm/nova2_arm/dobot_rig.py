@@ -16,7 +16,7 @@ import threading
 from pathlib import Path
 from typing import Any, Sequence
 
-REPO_ROOT = Path(__file__).resolve().parents[5]
+REPO_ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_PROFILE = REPO_ROOT / "task_skills" / "chemistry" / "profile.json"
 
 # Settings and session commands the chem demo sends. Motion and kinematics have their own contracts.

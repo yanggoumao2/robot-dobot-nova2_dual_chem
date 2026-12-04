@@ -1,13 +1,12 @@
 manifestVersion: 1
 
 package:
-  name: org.dobot_atomic_skills.chem_demo
+  name: robonix.skill.nova2_chem.full_flow
   version: 0.1.0
-  vendor: dobot-atomic-skills
   description: Dual-arm Nova2 chemistry demo, the whole flow as one skill, plus the read-only bench state. Each stage alone is a separate package (chem_bottle, chem_beaker, chem_titrate, chem_stir).
   tags: [skill, chemistry, nova2, dual-arm]
   maintainers:
-    - Dobot Atomic Skills
+    - Kunyu Yang <kyyang26@m.fudan.edu.cn>
   license: MIT
 
 build: bash scripts/build.sh

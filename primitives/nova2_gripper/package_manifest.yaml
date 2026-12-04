@@ -7,10 +7,12 @@
 manifestVersion: 1
 
 package:
-  name: org.dobot_atomic_skills.nova2_gripper
+  name: robonix.primitive.dobot.nova2_chem.gripper
   version: 0.2.0
-  vendor: dobot-atomic-skills
   description: Nova2 parallel-jaw primitive with a mock and a Feetech serial backend.
+  tags: [primitive, dobot, nova2, chemistry]
+  maintainers:
+    - Kunyu Yang <kyyang26@m.fudan.edu.cn>
   license: MIT
 
 build: bash scripts/build.sh

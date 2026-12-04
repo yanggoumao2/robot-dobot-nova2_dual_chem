@@ -35,7 +35,7 @@ without importing the hardware adapter. Initialization fails if that layout
 or the Nova2 URDF is missing or malformed. The model validates each whole
 target before updating any joint. Velocity and effort commands are rejected;
 feedback reports positions only. Joint angles are constrained by the six
-revolute joint ranges in robonix/nova2/urdf/nova2_dual.urdf.
+revolute joint ranges in urdf/nova2_dual.urdf.
 
 Build natively with rbnx codegen -p followed by the package path. Start through
 Robonix or run scripts/start.sh in an environment where rbnx and robonix-api

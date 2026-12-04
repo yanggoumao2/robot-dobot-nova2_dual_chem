@@ -23,7 +23,7 @@ def walk_parts(parts):
 
 class DeploymentTest(unittest.TestCase):
     def setUp(self):
-        self.deployment = read_yaml(ROOT / "robonix_manifest.yaml")
+        self.deployment = read_yaml(ROOT / "robonix_manifest.sim.yaml")
         body_path = ROOT / self.deployment["system"]["soma"]["robot_yaml"]
         self.body = read_yaml(body_path)
         self.urdf = ElementTree.parse(body_path.parent / self.body["urdf"]["path"])
@@ -42,7 +42,7 @@ class DeploymentTest(unittest.TestCase):
 
     def test_soma_exports_match_every_package_instance(self):
         """Both deployments: every provider instance appears in Soma with exactly its package's contracts."""
-        for manifest_name in ("robonix_manifest.yaml", "robonix_manifest.workstation.yaml"):
+        for manifest_name in ("robonix_manifest.sim.yaml", "robonix_manifest.yaml"):
             deployment = read_yaml(ROOT / manifest_name)
             body = read_yaml(ROOT / deployment["system"]["soma"]["robot_yaml"])
             entries = deployment["primitive"] + deployment.get("skill", [])
@@ -66,7 +66,7 @@ class DeploymentTest(unittest.TestCase):
 
     def test_only_the_skill_is_model_visible(self):
         """Pilot plans with MCP tools: device contracts stay gRPC, the chem_demo skill is MCP."""
-        deployment = read_yaml(ROOT / "robonix_manifest.workstation.yaml")
+        deployment = read_yaml(ROOT / "robonix_manifest.yaml")
         for entry in deployment["primitive"] + deployment["skill"]:
             package = read_yaml(ROOT / entry["path"] / "package_manifest.yaml")
             transports = {cap["transport"] for cap in package["capabilities"]}
@@ -76,7 +76,7 @@ class DeploymentTest(unittest.TestCase):
     def test_with_pilot_every_live_run_waits_for_the_operator(self):
         """Kunyu 12-04: when a model asks for motion, a person confirms first. In the Pilot deployment every
         skill that may move (allow_live) also has confirm_live; the whole flow and the four stages are there."""
-        deployment = read_yaml(ROOT / "robonix_manifest.workstation.yaml")
+        deployment = read_yaml(ROOT / "robonix_manifest.yaml")
         self.assertIn("pilot", deployment["system"])
         names = [entry["name"] for entry in deployment["skill"]]
         self.assertEqual(names, ["chem_demo", "chem_bottle", "chem_beaker", "chem_titrate", "chem_stir"])
@@ -88,7 +88,7 @@ class DeploymentTest(unittest.TestCase):
     def test_each_provider_serves_at_most_one_async_capability(self):
         """robonix_api names an MCP tool after the last contract segment and async companions must be
         <id>/status and <id>/cancel: two async capabilities in one provider would collide."""
-        deployment = read_yaml(ROOT / "robonix_manifest.workstation.yaml")
+        deployment = read_yaml(ROOT / "robonix_manifest.yaml")
         for entry in deployment["skill"]:
             package = read_yaml(ROOT / entry["path"] / "package_manifest.yaml")
             names = [cap["name"] for cap in package["capabilities"]]
@@ -99,8 +99,8 @@ class DeploymentTest(unittest.TestCase):
 
     def test_check_and_live_variants_differ_from_each_other_only_in_allow_live(self):
         """The check manifest can never move an arm; the live one is the same bench with allow_live on."""
-        check = read_yaml(ROOT / "robonix_manifest.workstation.check.yaml")
-        live = read_yaml(ROOT / "robonix_manifest.workstation.live.yaml")
+        check = read_yaml(ROOT / "robonix_manifest.check.yaml")
+        live = read_yaml(ROOT / "robonix_manifest.live.yaml")
         self.assertTrue(all(not e["config"]["allow_live"] for e in check["skill"]))
         self.assertTrue(all(e["config"]["allow_live"] for e in live["skill"]))
         for manifest in (check, live):
@@ -109,7 +109,7 @@ class DeploymentTest(unittest.TestCase):
             entry["config"]["allow_live"] = False
         live["name"] = check["name"]
         self.assertEqual(live, check)
-        full = read_yaml(ROOT / "robonix_manifest.workstation.yaml")
+        full = read_yaml(ROOT / "robonix_manifest.yaml")
         self.assertEqual(check["primitive"], full["primitive"])
         strip = lambda skills: [(e["name"], e["path"]) for e in skills]      # noqa: E731
         self.assertEqual(strip(check["skill"]), strip(full["skill"]))

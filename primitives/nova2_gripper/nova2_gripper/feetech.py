@@ -19,7 +19,7 @@ from typing import Any
 
 from .model import GRASP_UNKNOWN, MOTION_MOVING, MOTION_STOPPED
 
-REPO_ROOT = Path(__file__).resolve().parents[5]
+REPO_ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_PROFILE = REPO_ROOT / "task_skills" / "chemistry" / "profile.json"
 CODE_MAX = 255
 DEFAULT_SPEED = 10          # percent, the demo's usual jaw speed

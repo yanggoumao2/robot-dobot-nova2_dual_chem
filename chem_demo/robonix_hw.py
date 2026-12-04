@@ -2,7 +2,7 @@
 
 With CHEM_HW_BACKEND=robonix (set by the chem_demo Robonix skill for its stage processes) the
 stages keep every planning, vision and safety rule, but each hardware call becomes a gRPC call to
-the deployment's primitives (robonix/nova2): nova2_arm (dobot backend), nova2_gripper (feetech)
+the deployment's primitives (primitives/ in this repository): nova2_arm (dobot backend), nova2_gripper (feetech)
 and nova2_camera. The stage process itself is then barred from the devices: pyrealsense2 cannot be
 imported, and controller ports and serial ports refuse to open (install_guard).
 

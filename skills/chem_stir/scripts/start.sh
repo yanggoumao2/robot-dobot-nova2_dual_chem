@@ -6,7 +6,7 @@ if [[ -z "$PKG_ROOT" ]]; then
   PKG_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 fi
 NOVA2_ROOT="$(cd "$PKG_ROOT/../.." && pwd)"
-REPO_ROOT="$(cd "$NOVA2_ROOT/../.." && pwd)"
+REPO_ROOT="$NOVA2_ROOT"
 CODEGEN_ROOT="$PKG_ROOT/rbnx-build/codegen"
 export CHEM_STAGE=stir
 export PYTHONPATH="$(rbnx path robonix-api):$PKG_ROOT/../chem_demo:$CODEGEN_ROOT/proto_gen:$CODEGEN_ROOT/robonix_mcp_types:$REPO_ROOT:$PYTHONPATH"

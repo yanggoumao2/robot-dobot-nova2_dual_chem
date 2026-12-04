@@ -1,10 +1,8 @@
-# LIVE VARIANT of robonix_manifest.workstation.check.yaml: identical except chem_demo.allow_live is
-# true, so run(live=true) moves both arms. Boot it only for a supervised session with the operator at
-# both emergency stops; shut it down (rbnx shutdown -f <this file>) as soon as the session ends.
-# Driven by tests/bench_run_skill.py (activates the skill like Executor does, then run / status / cancel).
+# CHECK VARIANT of robonix_manifest.yaml: same primitives and skill, without Pilot and
+# Liaison (no VLM key needed). Used for read-only bench checks (tests/bench_readonly_check.py).
 #
 # The real Nova2 chemistry bench, run on the HP workstation that has the arms (192.168.5.1/.2),
-# both Feetech jaws and the four cameras attached. Start from robonix/nova2 with the tools from
+# both Feetech jaws and the four cameras attached. Start from the repository root with the tools from
 # /home/yxy/data/tools/robonix-env.sh (see README "工作站真机部署").
 #
 #   left_arm / right_arm            nova2_arm, backend dobot (controller sockets 29999/30003/30004)
@@ -18,15 +16,16 @@
 # Set it to true only for a supervised session with the operator at the emergency stops.
 
 manifestVersion: 1
-name: dobot-nova2-chem-bench-live
+name: dobot-nova2-chem-bench-check
 
 catalog:
-  name: dobot.robot.nova2.chem_bench
+  name: robonix.robot.dobot.nova2_dual_chem
   version: 0.1.0
-  description: Dual Dobot Nova2 chemistry bench with jaws, four cameras and the chem_demo skill.
+  description: Dual Dobot Nova2 chemistry bench (Feetech jaws, three D405s and a C920) whose four stages, bottle handoff pour, beaker pour, dropper titration and glass-rod stirring, are Robonix skills.
   license: MIT
-  tags: [robot, manipulator, dobot, chemistry]
-  maintainers: [yanggoumao2]
+  tags: [robot, deploy, dobot, nova2, dual_arm, manipulator, chemistry]
+  maintainers:
+    - Kunyu Yang <kyyang26@m.fudan.edu.cn>
 
 env:
   ROBONIX_PROVIDER_BIND_HOST: "127.0.0.1"
@@ -35,7 +34,7 @@ env:
 
 system:
   atlas: { listen: "127.0.0.1:50051" }
-  soma: { listen: "127.0.0.1:50091", robot_yaml: ./soma.workstation.yaml }
+  soma: { listen: "127.0.0.1:50091", robot_yaml: ./soma.yaml }
   executor: { listen: "127.0.0.1:50061" }
 
 primitive:
@@ -67,16 +66,16 @@ primitive:
 skill:
   - name: chem_demo
     path: ./skills/chem_demo
-    config: { allow_live: true, record: true, cancel_grace_s: 60 }
+    config: { allow_live: false, record: true, cancel_grace_s: 60 }
   - name: chem_bottle
     path: ./skills/chem_bottle
-    config: { allow_live: true, record: true, cancel_grace_s: 60 }
+    config: { allow_live: false, record: true, cancel_grace_s: 60 }
   - name: chem_beaker
     path: ./skills/chem_beaker
-    config: { allow_live: true, record: true, cancel_grace_s: 60 }
+    config: { allow_live: false, record: true, cancel_grace_s: 60 }
   - name: chem_titrate
     path: ./skills/chem_titrate
-    config: { allow_live: true, record: true, cancel_grace_s: 60 }
+    config: { allow_live: false, record: true, cancel_grace_s: 60 }
   - name: chem_stir
     path: ./skills/chem_stir
-    config: { allow_live: true, record: true, cancel_grace_s: 60 }
+    config: { allow_live: false, record: true, cancel_grace_s: 60 }
