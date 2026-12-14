@@ -1,0 +1,33 @@
+{
+  "kind": "camera_intrinsics",
+  "synthetic_only": true,
+  "note": "SYNTHETIC test fixture, not a calibration of any real bench. Made-up camera looking straight down on the left work area so that offline tests and the fake-device run have a geometrically consistent camera. load_camera() refuses it unless synthetic calibration is explicitly allowed.",
+  "image_size_wh": [
+    1280,
+    720
+  ],
+  "K": [
+    [
+      700.0,
+      0.0,
+      640.0
+    ],
+    [
+      0.0,
+      700.0,
+      360.0
+    ],
+    [
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "distortion": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+  ]
+}

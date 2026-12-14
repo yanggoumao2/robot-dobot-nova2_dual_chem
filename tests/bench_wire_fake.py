@@ -24,12 +24,14 @@ from pathlib import Path
 
 import grpc
 import yaml
-from robonix_api import ATLAS
+from robonix_api import ATLAS, codegen
 
 ROOT = Path(__file__).resolve().parents[1]
 REPO = ROOT
 TESTS = Path(__file__).resolve().parent
 DRIVER = "robonix/lifecycle/driver"
+# Made-up calibration for the stages' camera geometry; the bench's own calibration is machine-local.
+SYNTHETIC_CALIBRATION = TESTS / "fixtures" / "synthetic_calibration"
 MODULES = {"nova2_arm": "nova2_arm.driver", "nova2_gripper": "nova2_gripper.driver",
            "nova2_camera": "nova2_camera.driver", "chem_demo": "chem_skill.main",
            **{f"chem_{s}": "chem_skill.stage_main" for s in ("bottle", "beaker", "titrate", "stir")}}
@@ -56,6 +58,11 @@ def pythonpath(package: Path) -> str:
 
 
 def run(atlas_bin: str, capabilities: Path) -> None:
+    # This process talks to Atlas itself: put the deployment's generated stubs (atlas_pb2, from
+    # `rbnx build`) on sys.path, as the packages' start scripts do for theirs.
+    if codegen.ensure_proto_gen(ROOT / "primitives" / "nova2_arm") is None:
+        raise SystemExit("缺少 primitives/nova2_arm/rbnx-build/codegen/proto_gen/atlas_pb2.py："
+                         "先在仓库根目录运行 rbnx build -f robonix_manifest.yaml")
     manifest = yaml.safe_load((ROOT / "robonix_manifest.yaml").read_text(encoding="utf-8"))
     entries = [(e, "primitive") for e in manifest["primitive"]] + [(e, "skill") for e in manifest["skill"]]
     with socket.socket() as reservation:
@@ -73,7 +80,8 @@ def run(atlas_bin: str, capabilities: Path) -> None:
             stack.callback(lambda: (process.terminate(), process.wait(10)))
             return process, output
 
-        env = {**os.environ, "SCRIBE_LOG_DIR": logs, "NOVA2_FAKE_LOG": str(fake_log)}
+        env = {**os.environ, "SCRIBE_LOG_DIR": logs, "NOVA2_FAKE_LOG": str(fake_log),
+               "CHEM_CALIBRATION_SESSION": str(SYNTHETIC_CALIBRATION), "CHEM_ALLOW_SYNTHETIC_CALIBRATION": "1"}
         start([atlas_bin, "--listen", endpoint, "--capabilities", str(capabilities),
                "--capabilities", str(ROOT / "capabilities")], "atlas", logs, env)
         with grpc.insecure_channel(endpoint, options=[("grpc.enable_http_proxy", 0)]) as wire:

@@ -1,6 +1,9 @@
-# Nova2 mock arm primitive
+# Nova2 arm primitive
 
-This primitive runs entirely in software. It uses Robonix's shared lifecycle
+One process per arm. `config.backend` selects the backend: `sim` (default) keeps
+the joints in memory; `dobot` serves the real Nova2 controller at the arm's IP
+from the chemistry profile, through the deployment's `nova2/*` contracts (state,
+dashboard, kinematics, move). Both backends use Robonix's shared lifecycle
 Driver and the built-in arm contracts over gRPC:
 
 - robonix/primitive/arm/joint_command: client stream of standard

@@ -1,0 +1,34 @@
+{
+  "kind": "hand_eye_extrinsics",
+  "synthetic_only": true,
+  "note": "SYNTHETIC test fixture, not a calibration of any real bench. Made-up camera looking straight down on the left work area so that offline tests and the fake-device run have a geometrically consistent camera. load_camera() refuses it unless synthetic calibration is explicitly allowed.",
+  "length_unit": "m",
+  "transform_convention": "T_base_camera maps camera-frame points to the arm base frame",
+  "base_frame": "right_base",
+  "T_base_camera": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      0.265
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      -1.29
+    ],
+    [
+      0.0,
+      0.0,
+      -1.0,
+      0.87749
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ]
+}

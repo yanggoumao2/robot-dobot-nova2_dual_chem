@@ -13,6 +13,7 @@ from chem_demo.neck_vision import (
     compare_wrist_to_hover,
     locate_top_rim,
 )
+from vision_pick.cup_locate import load_camera
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -20,6 +21,14 @@ CAPTURES = ROOT / "calibration-data" / "chem-demo" / "bottle-observations"
 BENCH = CAPTURES / "bench-20261121_164404"
 HOVER = CAPTURES / "hover-20261121_170459"
 FAST_TOP = ROOT / "calibration-data" / "chem-demo" / "neck-pick" / "preflight-20261121_172110" / "top_fast.png"
+# Made-up top camera over the left work area (tests/fixtures/synthetic_calibration): the synthetic
+# top-rim checks below need a work area on the image, not the bench's own calibration.
+SYNTHETIC_SESSION = ROOT / "tests" / "fixtures" / "synthetic_calibration"
+
+
+def synthetic_cameras() -> dict:
+    return {f"{side}_camera": load_camera(SYNTHETIC_SESSION, side, allow_synthetic=True)
+            for side in ("left", "right")}
 
 
 def read_image(path: Path) -> np.ndarray:
@@ -155,17 +164,29 @@ class NeckVisionReplayTests(unittest.TestCase):
         for center in ((700, 500), (800, 540)):
             cv2.ellipse(image, center, (18, 18), 0, 0, 360, (50, 50, 50), -1)
             cv2.ellipse(image, center, (14, 14), 0, 0, 360, (235, 235, 235), -1)
-        result = locate_top_rim(image)
+        result = locate_top_rim(image, **synthetic_cameras())
         self.assertFalse(result.ok)
         self.assertIn("multiple plausible", result.reason)
         self.assertEqual(result.candidate_count, 2)
 
     def test_missing_top_rim_is_rejected(self):
         blank = np.full((720, 1280, 3), 235, np.uint8)
-        result = locate_top_rim(blank)
+        result = locate_top_rim(blank, **synthetic_cameras())
         self.assertFalse(result.ok)
         self.assertIsNone(result.left_base_xyz_mm)
         self.assertIsNone(result.rim)
+
+    def test_single_top_rim_maps_into_the_work_area(self):
+        # Guards the fixture itself: with a made-up camera that missed the work area, the two
+        # rejection tests above would pass for the wrong reason.
+        image = np.full((720, 1280, 3), 235, np.uint8)
+        cv2.ellipse(image, (700, 500), (18, 18), 0, 0, 360, (50, 50, 50), -1)
+        cv2.ellipse(image, (700, 500), (14, 14), 0, 0, 360, (235, 235, 235), -1)
+        result = locate_top_rim(image, **synthetic_cameras())
+        self.assertTrue(result.ok, result.reason)
+        x, y, _ = result.left_base_xyz_mm
+        self.assertAlmostEqual(x, 265.0 + 60.0 * 500.0 / 700.0, delta=1.0)
+        self.assertAlmostEqual(y, -390.0 - 140.0 * 500.0 / 700.0, delta=1.0)
 
 
 if __name__ == "__main__":

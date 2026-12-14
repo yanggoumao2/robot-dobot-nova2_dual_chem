@@ -22,7 +22,7 @@ from typing import Sequence
 import cv2
 import numpy as np
 
-from vision_pick.cup_locate import DEFAULT_SESSION, Camera, load_camera
+from vision_pick.cup_locate import DEFAULT_SESSION, Camera, is_synthetic, load_camera
 
 CORRECTION_PATH = Path(__file__).with_name("camera_correction.json")
 
@@ -80,7 +80,7 @@ def corrected(camera: Camera, M: np.ndarray) -> Camera:
 def load_corrected_camera(session: Path, arm: str) -> Camera:
     """Calibrated camera with the stored drift correction applied (if any)."""
     camera = load_camera(session, arm)
-    if CORRECTION_PATH.exists():
+    if CORRECTION_PATH.exists() and not is_synthetic(session):  # the correction belongs to the bench camera
         data = json.loads(CORRECTION_PATH.read_text(encoding="utf-8"))
         camera = corrected(camera, np.array(data["M"], float))
     return camera

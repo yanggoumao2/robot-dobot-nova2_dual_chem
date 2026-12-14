@@ -16,6 +16,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import os
 import time
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -25,7 +26,12 @@ import cv2
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_SESSION = ROOT / "calibration-data" / "cal-20261103-153131-49df4d"
+# The bench calibration (machine-local, git-ignored). CHEM_CALIBRATION_SESSION points elsewhere, e.g. the
+# fake-device run uses tests/fixtures/synthetic_calibration.
+DEFAULT_SESSION = Path(os.environ.get("CHEM_CALIBRATION_SESSION")
+                       or ROOT / "calibration-data" / "cal-20261103-153131-49df4d")
+# Synthetic calibrations (synthetic_only in session.json) are test fixtures and never drive a robot.
+ALLOW_SYNTHETIC_ENV = "CHEM_ALLOW_SYNTHETIC_CALIBRATION"
 CIRCLE_SAMPLES = 90
 CROP_MARGIN_PX = 30
 WORKSPACE_RADIUS_MM = (250.0, 700.0)
@@ -57,8 +63,14 @@ class Camera:
         return self.center + scale * ray
 
 
-def load_camera(session: Path, arm: str) -> Camera:
+def is_synthetic(session: Path) -> bool:
+    return bool(json.loads((session / "session.json").read_text(encoding="utf-8")).get("synthetic_only"))
+
+
+def load_camera(session: Path, arm: str, *, allow_synthetic: bool = False) -> Camera:
     state = json.loads((session / "session.json").read_text(encoding="utf-8"))
+    if state.get("synthetic_only") and not (allow_synthetic or os.environ.get(ALLOW_SYNTHETIC_ENV) == "1"):
+        raise RuntimeError(f"{session} 是合成的测试标定，不能用于真机（仅测试可设 {ALLOW_SYNTHETIC_ENV}=1）")
     intrinsics = json.loads((session / state["intrinsics"]["result"]["artifact_path"]).read_text(encoding="utf-8"))
     fit = state["arms"][arm]["fit"]
     if not fit.get("usable") or fit.get("stale"):

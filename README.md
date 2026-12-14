@@ -85,8 +85,13 @@ rbnx boot -f robonix_manifest.yaml     # Pilot 需要 VLM_BASE_URL / VLM_API_KEY
 ## 测试
 
 ```bash
-python -m pytest -q          # 需要 PyYAML、numpy、OpenCV、SciPy、pyserial；部分测试读取 calibration-data/
+python -m pytest -q          # 需要 PyYAML、numpy、OpenCV、SciPy、pyserial
 ```
+
+干净的仓库即可运行：没有 `calibration-data/` 时，用真实照片回放的测试自动跳过；需要相机几何的测试用
+`tests/fixtures/synthetic_calibration/`。那是编造的测试标定（`synthetic_only: true`），不对应任何真实台子，
+`load_camera` 默认拒绝它，只有测试显式允许（`CHEM_ALLOW_SYNTHETIC_CALIBRATION=1`）才能读取。
+`tests/bench_wire_fake.py` 需先运行 `rbnx build -f robonix_manifest.yaml`（生成 Atlas 存根），并自动改用这份合成标定。
 
 真机验证记录（2026-12-03/04）：经 Robonix 技能整套四段连续成功 3 次（638 s、646 s、652 s）；经 Pilot 完成台面查询、滴定预检和操作员确认后的真机滴定（119 s）。
 
