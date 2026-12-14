@@ -58,11 +58,12 @@ def pythonpath(package: Path) -> str:
 
 
 def run(atlas_bin: str, capabilities: Path) -> None:
-    # This process talks to Atlas itself: put the deployment's generated stubs (atlas_pb2, from
-    # `rbnx build`) on sys.path, as the packages' start scripts do for theirs.
-    if codegen.ensure_proto_gen(ROOT / "primitives" / "nova2_arm") is None:
-        raise SystemExit("缺少 primitives/nova2_arm/rbnx-build/codegen/proto_gen/atlas_pb2.py："
-                         "先在仓库根目录运行 rbnx build -f robonix_manifest.yaml")
+    # This process talks to Atlas and calls the skill over MCP itself: put the generated stubs and MCP
+    # types (`rbnx build`) on sys.path, as the packages' start scripts do for theirs.
+    for package in (ROOT / "primitives" / "nova2_arm", ROOT / "skills" / "chem_demo"):
+        if codegen.ensure_proto_gen(package) is None:
+            raise SystemExit(f"缺少 {package.relative_to(ROOT)}/rbnx-build/codegen（atlas_pb2 等生成文件）："
+                             "先在仓库根目录运行 rbnx build -f robonix_manifest.yaml")
     manifest = yaml.safe_load((ROOT / "robonix_manifest.yaml").read_text(encoding="utf-8"))
     entries = [(e, "primitive") for e in manifest["primitive"]] + [(e, "skill") for e in manifest["skill"]]
     with socket.socket() as reservation:
