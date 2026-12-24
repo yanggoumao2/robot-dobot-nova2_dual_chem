@@ -38,6 +38,11 @@ PLATFORM_Y = (-820.0, -220.0)
 CROP_SCALE = 3
 PAN_HEIGHT_TOLERANCE = 12.0  # free fits of the real pan beakers 2026-11-21..23: 77-82 good, 108/115 wrong
 PAN_BEAKER_HEIGHT = 81.0  # right pan beaker, free fit at 21:28 (rms 1.1 px); provisional until measured
+# Target beaker on the table: wrist rim fits of 14 live runs 2026-12-02..24 read 90-94 mm. Change it
+# when another beaker is put there.
+TABLE_BEAKER_HEIGHT = 92.0
+KNOWN_HEIGHT = {"right_beaker": PAN_BEAKER_HEIGHT, "left_beaker": PAN_BEAKER_HEIGHT,
+                "centre_beaker": TABLE_BEAKER_HEIGHT}
 MID_Y = -531.0  # half way between the two bases (left base at y ≈ -1062 in the right-base frame)
 
 
@@ -193,13 +198,16 @@ def locate_scene(image: np.ndarray, camera: Camera, segmenter) -> dict:
         mask = cv2.morphologyEx(d.mask, cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (15, 15)))
         mask = _largest_component(mask) if mask.any() else d.mask
         params, rms, kept = fit_cylinder(camera, mask, base_z)
-        if support != "table" and (abs(params[2] - PAN_BEAKER_HEIGHT) > PAN_HEIGHT_TOLERANCE or rms > 2.5):
+        known = KNOWN_HEIGHT.get(name)
+        if known is not None and (abs(params[2] - known) > PAN_HEIGHT_TOLERANCE or rms > 2.5):
             # SAM sometimes keeps only the upper part of a beaker on the mirror-like pan, and the
             # free fit then collapses (h 5 mm, 21:59). It also overshoots: h 108/115 mm on 2026-11-23
             # (real 82), and a wrong height drags the axis XY along the view ray (27 mm), which a pour
-            # cannot afford. Refit with the pan-beaker height fixed.
-            params, rms, kept = fit_cylinder(camera, mask, base_z, fixed_height=PAN_BEAKER_HEIGHT)
-            report["notes"].append(f"{name}: 自由拟合失败，按固定杯高 {PAN_BEAKER_HEIGHT:.0f} mm 重拟合，只信 XY")
+            # cannot afford. Refit with the known beaker height fixed. The beaker on the table does the
+            # same: h 10-39 mm (real 92) put its axis 21-31 mm off the wrist rim centre in 6 of 9 live
+            # runs 12-02..24; refitted, all 9 are within 6-13 mm (10-14 mm in the live run after that).
+            params, rms, kept = fit_cylinder(camera, mask, base_z, fixed_height=known)
+            report["notes"].append(f"{name}: 自由拟合失败，按固定杯高 {known:.0f} mm 重拟合，只信 XY")
         vessel = Vessel(name, d.role, support, *(float(v) for v in params[:2]), base_z,
                         float(params[2]), float(params[3]), rms, kept, d.score)
         report["vessels"].append({**asdict(vessel), "rim_z": vessel.rim_z,

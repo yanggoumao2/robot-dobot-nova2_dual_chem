@@ -1027,7 +1027,7 @@ class DropperPick:
                 carry.clear()
                 carry.update(before[0])
                 a.beaker_radius, a.beaker_rim, self.log["stir"] = before[1], before[2], before[3]
-                log_line(f"腕部杯口修正后搅拌计划不通过（{error}），按原计划")
+                log_line(f"腕部杯口修正后搅拌计划不通过（{error}），不采用修正")
                 return False
         # the moved route (level over the rim centre, down, and stirring) must be reachable before any move
         # one leg from the rack exit (carry height) down to the drip height over the centre: 12-02 the rim
@@ -1042,7 +1042,7 @@ class DropperPick:
             carry.clear()
             carry.update(before[0])
             a.beaker_radius, a.beaker_rim, self.log["stir"] = before[1], before[2], before[3]
-            log_line(f"腕部杯口修正后的路线逆解不通过（{error}），按原计划")
+            log_line(f"腕部杯口修正后的路线逆解不通过（{error}），不采用修正")
             return False
         log_line(f"腕部杯口（高 {rim['rim_above_table']:.0f}）圆心 ({rim['centre'][0]:.1f}, {rim['centre'][1]:.1f}) r {rim['radius']:.0f}"
                  f"（{rim['arc_deg']}°，残差 {rim.get('residual_mm', 0):.1f} mm），滴加/搅拌点移 ({dx:+.1f}, {dy:+.1f}) mm")
@@ -1167,8 +1167,9 @@ class DropperPick:
                 # segmentation centre (31 mm off) scraped the wall and nearly tipped the beaker over.
                 self.save()
                 self.straight(lifted, "水平移回试管正上方")
+                self.log["not_done"] = True   # before put_back: the flow stops here, so end at the photo pose
                 result = self.put_back(self.log)
-                return f"没有可信的烧杯中心（腕部杯口拟合不通过），没搅拌；{result}"
+                return f"没有可信、够得到的烧杯中心，没搅拌；{result}"
             self.straight([*carry["flange_xy"], carry["drip_z"]], "斜向下移到烧杯中心上方")
             self.save()
             return self.stir(lifted)
@@ -1176,8 +1177,9 @@ class DropperPick:
             # Kunyu 12-02 22:3x: the drops must land in the centre as well (22:25 they fell 31 mm off).
             self.save()
             self.straight(lifted, "水平移回试管正上方")
+            self.log["not_done"] = True
             result = self.put_back(self.log)
-            return f"没有可信的烧杯中心（腕部杯口拟合不通过），没滴；{result}"
+            return f"没有可信、够得到的烧杯中心，没滴；{result}"
         self.straight([*carry["flange_xy"], carry["drip_z"]], "斜向下移到烧杯中心上方（滴加点）")
         self.log["drip_pose"] = [*self.jog.xyz, *self.jog.rpy]
         self.save()
@@ -1608,7 +1610,7 @@ class DropperPick:
         hover = [ax["pre_tcp"][0], ax["pre_tcp"][1], TABLE + self.args.hover]
         self.move_pose(hover, ax["down_rpy"], "转回竖直、升到悬停高度")
         self.restore_yaw(saved["start_pose"][3:6])
-        if os.environ.get("CHEM_FLOW_RIGHT_STAY") == "1":
+        if os.environ.get("CHEM_FLOW_RIGHT_STAY") == "1" and not saved.get("not_done"):
             # run_full_flow: the stirring stage comes next and starts from here (Kunyu 12-02: going back
             # to the photo pose between the dropper and the rod wastes time)
             log_line("停在悬停高度，不回拍照位（整套流程下一段直接去拿玻璃棒）")
@@ -2166,6 +2168,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                 result = f"{result}：没有去滴加（右臂停在提起位置）"
             else:
                 result = pick.titrate()
+                if pick.log.get("not_done"):   # put back safely, but nothing was dripped / stirred
+                    code = 1
     except Exception as error:  # noqa: BLE001 - report, keep the arm where it stopped, then disable
         result, code = f"中止：{type(error).__name__}: {error}", 1
         log_line(f"已中止，机械臂停在当前位置：{error}")

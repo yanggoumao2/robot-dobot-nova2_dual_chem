@@ -1,11 +1,15 @@
 """Titration geometry (run_dropper --titrate) and the to-photo route: offline, no robot."""
 import math
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import MagicMock, patch
 
 import cv2
 import numpy as np
 from types import SimpleNamespace
 
+from chem_demo import run_dropper
 from chem_demo.run_dropper import (TABLE, TIP_ABOVE_TABLE_IN_TUBE, TUBE_MOUTH_ABOVE_TABLE, DropperPick,
                                    build_parser, pad_offset_xy)
 from chem_demo.to_photo import plan_legs
@@ -415,6 +419,58 @@ class OverBeakerCentreTest(unittest.TestCase):
         self.assertIs(pick.log["stir"], stir_before)
 
 
+class PutBackEndPoseTest(unittest.TestCase):
+    """In the whole flow the titration ends at the hover because the stirring goes on from there. When
+    nothing was dripped the flow stops, so the arm must end at the photo pose or the next run is refused."""
+
+    def last_leg(self, stay, not_done):
+        legs = []
+        pick = DropperPick.__new__(DropperPick)
+        pick.args = SimpleNamespace(hover=200.0)
+        pick.jog = SimpleNamespace(xyz=[0.0, 0.0, 440.0])
+        pick.straight = lambda xyz, label: legs.append(label)
+        pick.move_pose = lambda xyz, rpy, label: legs.append(label)
+        pick.grip = lambda code, speed, label: None
+        pick.restore_yaw = lambda rpy: None
+        at = [0.0, 0.0, 440.0]
+        saved = {"lifted_pose": [*at, 180.0, 0.0, 0.0], "start_pose": [-300.0, -160.0, 535.0, 180.0, 0.0, 90.0],
+                 "plan": {"pre_close_code": 90}, "not_done": not_done,
+                 "axis": {k: at for k in ("upright_tcp", "out_tcp", "tilted_rpy", "grasp_tcp", "pre_tcp", "down_rpy")}}
+        with patch.dict("os.environ", {"CHEM_FLOW_RIGHT_STAY": "1" if stay else "0"}):
+            pick.put_back_axis(saved)
+        return legs[-1]
+
+    def test_only_a_finished_titration_stays_at_the_hover(self):
+        self.assertEqual(self.last_leg(stay=True, not_done=False), "转回竖直、升到悬停高度")
+        self.assertEqual(self.last_leg(stay=True, not_done=True), "直线回拍照位")
+        self.assertEqual(self.last_leg(stay=False, not_done=False), "直线回拍照位")
+
+
+class MainExitCodeTest(unittest.TestCase):
+    def main(self, not_done):
+        arm, pick = MagicMock(), MagicMock()
+        pick.log = {"not_done": True} if not_done else {}
+        pick.run.return_value = "提起"
+        pick.titrate.return_value = "已放回"
+        state = {"mode": 4, "pose": [-300.0, -160.0, 535.0, 180.0, 0.0, 90.0]}
+        with TemporaryDirectory() as tmp, \
+                patch("chem_demo.run_dropper.DATA", Path(tmp)), \
+                patch("chem_demo.run_dropper.coarse_from_top", return_value={}), \
+                patch("chem_demo.run_dropper.DropperPick", return_value=pick), \
+                patch("chem_demo.run_neck_pick.NeckArm", return_value=arm), \
+                patch("chem_demo.stations.near_photo", return_value=True), \
+                patch("chem_demo.bottle_observation.read_passive_robot_state", return_value=state), \
+                patch("task_skills.run_cartesian_jog.start_refusal", return_value=None):
+            code = run_dropper.main(["--live", "--titrate"])
+        arm.close.assert_called_once()
+        pick.save.assert_called()
+        return code
+
+    def test_nothing_dripped_is_a_failure_and_still_closes_the_arm(self):
+        self.assertEqual(self.main(not_done=True), 1)
+        self.assertEqual(self.main(not_done=False), 0)
+
+
 class StirNeedsTrustedCentreTest(unittest.TestCase):
     def run_titrate(self, centred, stir=True):
         order = []
@@ -426,10 +482,25 @@ class StirNeedsTrustedCentreTest(unittest.TestCase):
         pick.save = lambda: None
         pick.correct_over_beaker = lambda carry: centred
         pick.stir = lambda lifted: order.append(("stir",)) or "stirred"
-        pick.put_back = lambda log: (order.append(("put_back",)) or "已放回")
+
+        def put_back(log):
+            order.append(("put_back",))
+            self.not_done_at_put_back = bool(log.get("not_done"))
+            return "已放回"
+        pick.put_back = put_back
         pick.side_frames = lambda tag: None
         pick.drip = lambda: order.append(("drip",)) or {"start_code": 28, "reached": [26]}
+        self.log = pick.log
         return pick.titrate(), order
+
+    def test_putting_back_unused_counts_as_not_done(self):
+        # 12-24: the flow logged the titration as 完成 although nothing was dripped, and went on to stir
+        for stir in (True, False):
+            self.run_titrate(False, stir=stir)
+            self.assertTrue(self.log.get("not_done"))
+            self.assertTrue(self.not_done_at_put_back)       # put_back decides where the arm ends
+            self.run_titrate(True, stir=stir)
+            self.assertFalse(self.log.get("not_done"))
 
     def test_no_trusted_centre_puts_the_rod_back_without_entering_the_beaker(self):
         result, order = self.run_titrate(False)

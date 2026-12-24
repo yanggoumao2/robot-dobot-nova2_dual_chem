@@ -330,6 +330,12 @@ def target_beaker(locate_json: Path | None, scene: dict) -> str | None:
                                        xy, radius)
         if measured is not None:
             rim, source = round(measured, 1), "top depth on the rim"
+    # 12-24: the top depth looked through the empty beaker and read 73-85 mm for a 92 mm rim; the pour
+    # carries a beaker only 15 mm above the rim, so never plan below the known height.
+    from chem_demo.locate import TABLE_BEAKER_HEIGHT
+    if rim < TABLE_BEAKER_HEIGHT:
+        log(f"杯口高度 {rim} mm（{source}）低于已知杯高，按 {TABLE_BEAKER_HEIGHT:.0f} mm")
+        rim, source = TABLE_BEAKER_HEIGHT, "known beaker height"
     scene["beaker"] = {"xy": xy, "rim": rim, "radius": radius, "source": source}
     log(f"目标烧杯：中心 {scene['beaker']['xy']}（分割），杯口离台面 {scene['beaker']['rim']} mm"
         f"（{scene['beaker']['source']}），半径 {scene['beaker']['radius']} mm")

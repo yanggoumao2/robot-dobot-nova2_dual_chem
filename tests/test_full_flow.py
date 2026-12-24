@@ -51,6 +51,35 @@ SCENE = {"dropper": {"xy": [-321.0, -322.0], "top": 150.5, "source": "top camera
 BEAKER = {"xy": [-295.4, -387.6], "rim": 82.0, "radius": 39.1, "source": "segmentation"}
 
 
+class TargetBeakerRimTest(unittest.TestCase):
+    """12-24: the empty beaker's rim read 73-85 mm from the top (92 in reality); a pour planned on that
+    would carry the held beaker into the rim."""
+
+    def rim(self, measured, segmented=92.0):
+        import json
+        import numpy as np
+        with TemporaryDirectory() as tmp:
+            loc, depth = Path(tmp) / "locate.json", Path(tmp) / "depth.npy"
+            np.save(depth, np.zeros((2, 2)))
+            loc.write_text(json.dumps({"vessels": [{"name": "centre_beaker", "radius": 36.0, "right_base": {
+                "axis_xy": [-305.0, -386.0], "rim_z": 240.18 + segmented}}]}), encoding="utf-8")
+            scene = {"top_depth_file": str(depth)}
+            with patch("chem_demo.camera_drift.load_corrected_camera"), \
+                    patch("chem_demo.run_dropper.beaker_rim_from_top", return_value=measured):
+                self.assertIsNone(flow.target_beaker(loc, scene))
+        return scene["beaker"]["rim"]
+
+    def test_never_below_the_known_height(self):
+        self.assertEqual(self.rim(73.5), 92.0)
+
+    def test_higher_readings_are_kept(self):
+        self.assertEqual(self.rim(97.4), 97.4)
+
+    def test_without_a_depth_reading(self):
+        self.assertEqual(self.rim(None), 92.0)
+        self.assertEqual(self.rim(None, segmented=84.0), 92.0)   # a free fit low, but within the tolerance
+
+
 def fake_see_rack(args, out, scene):
     scene.update({k: dict(v) for k, v in SCENE.items()})
     scene["rack_zone_file"] = "rack/rack_items.json"
