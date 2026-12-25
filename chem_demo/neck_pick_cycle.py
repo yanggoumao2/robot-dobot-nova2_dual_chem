@@ -10,6 +10,7 @@ import json
 import math
 import sys
 import time
+from contextlib import nullcontext
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable, Mapping, Sequence
@@ -45,6 +46,12 @@ MAX_HOVER_ADJUSTS = 3
 HOVER_ADJUST_DONE_MM = 1.5    # rim within this of the jaw-centred target: descend
 HOVER_ADJUST_STEP_MM = 8.0    # largest single correction at the hover height
 HOVER_ADJUST_TOTAL_MM = 15.0  # never wander further than this from the top-camera target
+
+
+def brisk(arm: Any) -> Any:
+    """``with brisk(arm):`` - the arm's faster pace for a move through free air (NeckArm.brisk), if it has one."""
+    method = getattr(arm, "brisk", None)
+    return method() if callable(method) else nullcontext()
 
 
 class NeckPickRefused(RuntimeError):
@@ -572,7 +579,8 @@ class NeckPickCycle:
             if start_kind != "photo" and abs(start_xyz[2] - self.config["hover_z"]) > 0.5:
                 hover_legs.append([start_xyz[0], start_xyz[1], self.config["hover_z"]])
             hover_legs.append([target_xy[0], target_xy[1], self.config["hover_z"]])
-            self._move_route("translate_at_hover", hover_legs)
+            with brisk(self.arm):
+                self._move_route("translate_at_hover", hover_legs)
 
             hover_state = self.arm.read()
             hover_pose = _vector(hover_state.get("pose"), 6, "hover pose")

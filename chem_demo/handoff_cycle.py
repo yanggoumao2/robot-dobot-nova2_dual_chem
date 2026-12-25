@@ -20,12 +20,13 @@ import json
 import math
 import statistics
 import sys
+from contextlib import nullcontext
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable, Mapping, Sequence
 
 from chem_demo.handoff_plan import _rot
-from chem_demo.neck_pick_cycle import _jsonable, _vector
+from chem_demo.neck_pick_cycle import _jsonable, _vector, brisk
 from task_skills.run_cartesian_jog import Jog, JogStopped, Limits, _rotation_angle_deg
 
 ALIGN_TOL_MM = 3.0
@@ -243,7 +244,8 @@ class HandoffCycle:
         jog.rpy = list(left_pose[3:])
         finals = jog.check_route(left_legs)
         self._step("left_route_checked", legs=left_legs)
-        jog.run_route(left_legs, finals)
+        with brisk(self.left):
+            jog.run_route(left_legs, finals)
         self._left_holds()
         left_at = self.left.read()
         self._step("left_at_handoff", pose=left_at["pose"], gripper=self.left.gripper_position())
@@ -268,7 +270,9 @@ class HandoffCycle:
         # (position linear, orientation slerp over the same fraction), so the samples need not be
         # sent one by one; stopping at each of them made the motion jerky.
         for end in segment_ends(waypoints[:standoff_index + 1]):
-            self._right_goto(str(end.get("name", "right_step")), end)
+            # only the long joint move (fingers >= ~10 cm from the bottle) is brisk, not the straight run-in
+            with brisk(self.right) if end.get("step_kind") == "joint_approach" else nullcontext():
+                self._right_goto(str(end.get("name", "right_step")), end)
 
         # 3. Closed-loop alignment from the right wrist camera, then advance in short steps.
         current = dict(waypoints[standoff_index])

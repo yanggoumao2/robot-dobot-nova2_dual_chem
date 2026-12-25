@@ -23,6 +23,7 @@ import math
 import subprocess
 import sys
 import time
+from contextlib import nullcontext
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Sequence
@@ -31,6 +32,7 @@ import cv2
 import numpy as np
 
 from chem_demo.gripper_geometry import FINGERTIP_FROM_FLANGE_MM, PAD_CENTRE_ABOVE_TIPS_MM
+from chem_demo.neck_pick_cycle import brisk
 from chem_demo.wrist_runtime import PERCEPTION_PYTHON, ROOT
 
 DATA = ROOT / "calibration-data" / "chem-demo" / "beaker-lift"
@@ -605,7 +607,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     p.add_argument("--stay", action="store_true", help="走到 --until 后停住，不原路退回")
     p.add_argument("--look-only", action="store_true", help="到抓取位张开拍照（顶视/左腕/正面），不合爪就退出")
     p.add_argument("--lip-above", type=float, default=LIP_ABOVE_RIM, help="倾倒时杯嘴最低点高出目标杯口 mm")
-    p.add_argument("--speed", type=int, default=16, help="全局/直线速度 %%（与瓶子倒液一致 16）")
+    p.add_argument("--speed", type=int, default=NORMAL_SPEED, help="全局/直线速度 %%（与瓶子倒液一致 16）")
     p.add_argument("--az", type=float, help="只试这个接近方位角（度，左基座）")
     p.add_argument("--pitch", type=float, help="只试这个工具俯角（度，0 = 夹爪水平）")
     p.add_argument("--locate", type=Path, help="用已有的 locate.json（不重新拍）")
@@ -970,6 +972,16 @@ POUR_LABELS = {"stage": "关节运动到转姿态位（工具水平）", "pre": 
                "pour_mid": f"绕杯嘴先慢倒到 {POUR_FAST_FROM:.0f}°（杯嘴同时降到倒液点）", "pour": f"绕杯嘴再快倒到 {POUR_MAX:.0f}°"}
 
 
+NORMAL_SPEED = 16         # default --speed
+# Legs (into the named waypoint, and the same leg back) through free air with the jaws empty or the beaker
+# upright. Not here: into / out of the grasp, the first 20 mm off the pan ("hop"), every tilt.
+BRISK_LEGS = ("stage", "pre", "lift", "rise", "over")
+
+
+def leg_pace(m, w):
+    return brisk(m.arm) if w["name"] in BRISK_LEGS else nullcontext()
+
+
 def snap(out: Path, tag: str, front: bool = True) -> None:
     """Top, left wrist and front views for checking the jaws against the beaker. Never stops the run.
     ``front=False`` skips the C920, whose V4L2 select() times out for up to 60 s while a D405 streams."""
@@ -1017,23 +1029,28 @@ def execute_pour(arm, plan, scene, args, record, save, photo_joints, out: Path) 
         pending.clear()
 
     m.before_grip = quiet
+    if args.speed >= NORMAL_SPEED:          # a slower --speed rehearsal stays slow throughout
+        arm.brisk_percent = arm.BRISK_PERCENT
     if plan.get("via_first"):
         v = plan["via_first"]
-        m.straight(list(v["xyz"]), list(v["rpy"]), list(v["joints"]),
-                   f"从瓶子上方朝拍照位直线退 {v['frac']:.0%}（不回拍照位）")
+        with brisk(arm):
+            m.straight(list(v["xyz"]), list(v["rpy"]), list(v["joints"]),
+                       f"从瓶子上方朝拍照位直线退 {v['frac']:.0%}（不回拍照位）")
     elif plan.get("back_to_photo_first"):
         # the way the handoff reset always brings the left back from above the bottle
         xyz = [float(v) for v in m.arm.forward(photo_joints)["xyz"]]
         _, prpy = photo_pose("left")
-        m.straight(xyz, list(prpy), list(photo_joints), "从瓶子上方直线回拍照位")
+        with brisk(arm):
+            m.straight(xyz, list(prpy), list(photo_joints), "从瓶子上方直线回拍照位")
 
     def go(w, label):
-        if w["move"] == "pivot":
-            m.path(w["samples"], label)
-        elif w["move"] == "joint":
-            m.joint(w["xyz"], w["rpy"], w["joints"], label)
-        else:
-            m.straight(w["xyz"], w["rpy"], w["joints"], label)
+        with leg_pace(m, w):
+            if w["move"] == "pivot":
+                m.path(w["samples"], label)
+            elif w["move"] == "joint":
+                m.joint(w["xyz"], w["rpy"], w["joints"], label)
+            else:
+                m.straight(w["xyz"], w["rpy"], w["joints"], label)
 
     try:
         return _pour_waypoints(m, W, names, last, args, record, photo_joints, shoot, go, pool is not None)
@@ -1140,13 +1157,14 @@ def unwind(m, W, last: int, holding: bool, photo_joints, photo_run: dict | None 
         if prev["name"] == "pre" and holding:
             m.grip(GRIP_OPEN, 3, "松开烧杯")
             holding = False
-        if W[k]["move"] == "pivot":
-            back = [*reversed(W[k]["samples"][:-1]), {"xyz": prev["xyz"], "rpy": prev["rpy"], "joints": prev["joints"]}]
-            m.path(back, f"绕杯嘴转回 {prev['name']}")
-        elif W[k]["move"] == "joint":
-            m.joint(prev["xyz"], prev["rpy"], prev["joints"], f"回到 {prev['name']}")
-        else:
-            m.straight(prev["xyz"], prev["rpy"], prev["joints"], f"回到 {prev['name']}")
+        with leg_pace(m, W[k]):
+            if W[k]["move"] == "pivot":
+                back = [*reversed(W[k]["samples"][:-1]), {"xyz": prev["xyz"], "rpy": prev["rpy"], "joints": prev["joints"]}]
+                m.path(back, f"绕杯嘴转回 {prev['name']}")
+            elif W[k]["move"] == "joint":
+                m.joint(prev["xyz"], prev["rpy"], prev["joints"], f"回到 {prev['name']}")
+            else:
+                m.straight(prev["xyz"], prev["rpy"], prev["joints"], f"回到 {prev['name']}")
     xyz, prpy = photo_target(photo_run if photo_run is not None else m.record)
     try:
         # exactly where these joints put the flange (the arrival test is 0.5 mm; after --resume the
@@ -1154,7 +1172,8 @@ def unwind(m, W, last: int, holding: bool, photo_joints, photo_run: dict | None 
         xyz = [float(v) for v in m.arm.forward(photo_joints)["xyz"]]
     except Exception as error:  # noqa: BLE001
         log(f"拍照位正解失败，用记录值：{str(error)[:60]}")
-    m.joint(xyz, prpy, photo_joints, "关节运动回拍照位")
+    with brisk(m.arm):
+        m.joint(xyz, prpy, photo_joints, "关节运动回拍照位")
     log("烧杯已放回天平，左臂回拍照位")
 
 

@@ -7,7 +7,7 @@ import json
 import math
 import sys
 import time
-from contextlib import ExitStack
+from contextlib import ExitStack, contextmanager
 from datetime import datetime
 from pathlib import Path
 from uuid import uuid4
@@ -91,6 +91,24 @@ def _stop_key():
 
 class NeckArm(LiveArm):
     """Jog motion plus slow, cancellable jaw adjustments for the bottle neck."""
+
+    # Kunyu 12-24: the long moves of the bottle and beaker stages may run like the dropper's transfers
+    # (run_dropper --fast-speed 25). None (default: recovery, reset, rehearsals): everything at ``speed``.
+    BRISK_PERCENT = 25
+    brisk_percent = None
+
+    def pace(self, on):
+        """Global, linear speed and acceleration: ``brisk_percent`` or back to ``speed``. SpeedJ/AccJ stay."""
+        if self.brisk_percent is not None:
+            self.driver._configure_speed(self.rig, int(self.brisk_percent if on else self.speed), linear=True)
+
+    @contextmanager
+    def brisk(self):
+        """Moves through free air, away from glass. After an exception the speed is left alone: the
+        stage stops there, and the next session sets its own."""
+        self.pace(True)
+        yield
+        self.pace(False)
 
     def set_linear_speed(self, percent):
         if type(percent) is not int or not 1 <= percent <= 10:

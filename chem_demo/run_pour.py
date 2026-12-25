@@ -26,7 +26,7 @@ import math
 import os
 import sys
 import time
-from contextlib import ExitStack
+from contextlib import ExitStack, nullcontext
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Mapping, Sequence
@@ -381,6 +381,7 @@ def execute_pour(right, sight, plan, beaker, *, until, dwell_s, jaw, jaw_change_
     """Run the planned pour on an arm whose session is already open (enabled)."""
     import cv2
 
+    from chem_demo.neck_pick_cycle import brisk
     from chem_demo.run_handoff import _joint_speed
     from chem_demo.run_neck_pick import _stop_key
     from task_skills.chemistry.driver import _reply_status
@@ -483,10 +484,12 @@ def execute_pour(right, sight, plan, beaker, *, until, dwell_s, jaw, jaw_change_
         if name == "pour_fast":
             fast(True)
             print(f"倾倒最后 {POUR_FAST_LAST_DEG:.0f}°（>{float(plan.theta_max_deg) - POUR_FAST_LAST_DEG:.0f}°）提速：全局 {POUR_FAST_FACTOR}%，关节 {POUR_FAST_JOINT}%", flush=True)
+        upright = name not in ("pretilt", "pour", "pour_fast")     # lift / transit: the bottle stays upright
         try:
-            run_phase(name, steps)
+            with brisk(right) if upright else nullcontext():
+                run_phase(name, steps)
         finally:
-            if name in ("pretilt", "pour", "pour_fast"):
+            if not upright:
                 fast(False)            # back to the normal speeds
         if name == "transit":
             cv2.imwrite(str(directory / "top_side.png"), sight.top_frame())
@@ -514,7 +517,11 @@ def execute_pour(right, sight, plan, beaker, *, until, dwell_s, jaw, jaw_change_
     elif until == "pretilt":
         front("pretilt")
     back = way_back(forward, plan.steps[0])
-    run_phase("return", back)
+    # turning the bottle upright again over the beaker at the normal speed, then faster in motion
+    upright_at = next((i for i, s in enumerate(back) if s["phase"] not in (*PRE_FLOW, "pour")), len(back))
+    pace = getattr(right, "pace", lambda on: None)
+    run_phase("return", back, progress=switch_progress(back, upright_at, lambda: pace(True)))
+    pace(False)
     front("after")
     outcome["status"] = "poured_and_back" if until is None else f"stopped_after_{until}_and_back"
     return True

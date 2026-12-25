@@ -22,7 +22,7 @@ import math
 import os
 import sys
 import time
-from contextlib import ExitStack
+from contextlib import ExitStack, nullcontext
 from datetime import datetime
 from pathlib import Path
 from uuid import uuid4
@@ -37,7 +37,7 @@ from chem_demo.handoff_plan import _rot
 from chem_demo.handoff_runtime import (MAX_TOTAL_REFINE_MM, STANDOFF_MM, handoff_config, make_plan_fn,
                                          make_refine_fn)
 from chem_demo.neck_lift import verify_neck_lift
-from chem_demo.neck_pick_cycle import NeckPickCycle, preflight
+from chem_demo.neck_pick_cycle import NeckPickCycle, brisk, preflight
 from chem_demo.run_neck_pick import VERIFIED_NECK_X, VERIFIED_NECK_Y
 from chem_demo.run_neck_pick import (DATA, Cameras, NeckArm, _check_idle, _checked_target, _load_profile,
                                      _stop_key, make_read_wrist)
@@ -361,12 +361,13 @@ def _retreat_right(right, path):
         # Leaving a joint-space segment backwards is again a joint move (the way in was JointMovJ).
         index = path.index(target)
         kind_ahead = path[index - 1].get("step_kind") if index > 0 else target.get("step_kind")
-        if kind_ahead == "joint_approach":
-            right.move_joint(target["xyz"], target["rpy"], target["joints"])
-            timeout += 60.0
-        else:
-            right.move(target["xyz"], target["rpy"], target["joints"])
-        right.wait(target["xyz"], target["rpy"], target["joints"], _stop_key, timeout_s=timeout)
+        with brisk(right) if kind_ahead == "joint_approach" else nullcontext():
+            if kind_ahead == "joint_approach":
+                right.move_joint(target["xyz"], target["rpy"], target["joints"])
+                timeout += 60.0
+            else:
+                right.move(target["xyz"], target["rpy"], target["joints"])
+            right.wait(target["xyz"], target["rpy"], target["joints"], _stop_key, timeout_s=timeout)
 
 
 def _reset(args, directory, outcome):
@@ -507,7 +508,8 @@ def _put_back(args, outcome, left, right, states, attempted):
               stop_pressed=_stop_key)
     jog.rpy = list(here["pose"][3:])
     if left_back:
-        jog.run_route(left_back, jog.check_route(left_back))
+        with brisk(left):
+            jog.run_route(left_back, jog.check_route(left_back))
         here = left.read()
     if held:
         down = [[here["pose"][0], here["pose"][1], float(neck["tcp_z"])]]
@@ -555,6 +557,7 @@ def _execute(args, directory, outcome):
         stack.callback(driver.close)
         left = SharedArm(profile, "left", LEFT_SPEED_PERCENT, driver)
         right = SharedArm(profile, "right", RIGHT_SPEED_PERCENT, driver)
+        left.brisk_percent = right.brisk_percent = NeckArm.BRISK_PERCENT   # not in --reset (recovery)
         T = _t_right_left(sight)
 
         target = _checked_target(sight.localize("handoff-preflight", states["left"]["pose"]),
@@ -765,6 +768,8 @@ def _pour_now(args, profile, left, right, sight, beaker, obstacles, directory, o
         plan = plan_for_hold(right, sight, left_photo_state, right_state, beaker, obstacles, pour_config(args),
                              directory, outcome)
         _wait_until_away(profile["arms"]["left"]["ip"], released_at[:3], LEFT_CLEAR_MM, left_exit)
+        if right.brisk_percent is not None:
+            left_exit.result()   # the brisk right must not gain on the left; planning (~12 s) hides this wait
         poured = _pour_execute(args, right, sight, plan, beaker, jaw, directory, outcome, grab_c920)
         left_exit.result()   # the left is at the photo pose before anything else moves
     finally:
